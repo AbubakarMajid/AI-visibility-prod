@@ -1,0 +1,35 @@
+/** Fixed category list, mapped to the landing page's six groups plus "other". */
+export const CATEGORIES = {
+  dentist: { label: "dentist", group: "dental" },
+  orthodontist: { label: "orthodontist", group: "dental" },
+  hair_salon: { label: "hair salon", group: "salons_spas" },
+  barber: { label: "barber", group: "salons_spas" },
+  nail_salon: { label: "nail salon", group: "salons_spas" },
+  spa: { label: "spa", group: "salons_spas" },
+  skin_clinic: { label: "skin clinic", group: "skin" },
+  dermatologist: { label: "dermatologist", group: "skin" },
+  medspa: { label: "med spa", group: "skin" },
+  restaurant: { label: "restaurant", group: "restaurants" },
+  cafe: { label: "café", group: "restaurants" },
+  bakery: { label: "bakery", group: "restaurants" },
+  bar: { label: "bar", group: "restaurants" },
+  gym: { label: "gym", group: "gyms" },
+  yoga_pilates_studio: { label: "yoga or pilates studio", group: "gyms" },
+  plumber: { label: "plumber", group: "home_services" },
+  hvac: { label: "AC and heating repair", group: "home_services" },
+  electrician: { label: "electrician", group: "home_services" },
+  cleaning_service: { label: "cleaning service", group: "home_services" },
+  veterinarian: { label: "veterinarian", group: "other" },
+  physiotherapist: { label: "physiotherapist", group: "other" },
+  law_firm: { label: "law firm", group: "other" },
+  real_estate_agent: { label: "real estate agent", group: "other" },
+  auto_repair: { label: "auto repair shop", group: "other" },
+  other: { label: "local business", group: "other" },
+} as const;
+
+export type Category = keyof typeof CATEGORIES;
+export const CATEGORY_KEYS = Object.keys(CATEGORIES) as [Category, ...Category[]];
+
+export function categoryLabel(c: string): string {
+  return (CATEGORIES as Record<string, { label: string }>)[c]?.label ?? c;
+}

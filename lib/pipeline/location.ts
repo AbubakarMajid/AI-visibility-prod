@@ -1,0 +1,64 @@
+import { normalizeName } from "./match";
+
+export type ParsedLocation = {
+  city: string;
+  region: string | null;
+  country: string | null; // ISO 3166-1 alpha-2 when recognised
+  display: string;        // what the user typed, tidied
+};
+
+const US_STATES = new Set(
+  "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "),
+);
+
+let countryIndex: Map<string, string> | null = null;
+function countries(): Map<string, string> {
+  if (countryIndex) return countryIndex;
+  const names = new Intl.DisplayNames(["en"], { type: "region" });
+  const m = new Map<string, string>();
+  const A = 65;
+  for (let i = 0; i < 26; i++) {
+    for (let j = 0; j < 26; j++) {
+      const code = String.fromCharCode(A + i, A + j);
+      const name = names.of(code);
+      if (name && name !== code) {
+        m.set(normalizeName(name), code);
+        m.set(code.toLowerCase(), code);
+      }
+    }
+  }
+  for (const [alias, code] of [["usa", "US"], ["uk", "GB"], ["england", "GB"], ["scotland", "GB"], ["uae", "AE"], ["the netherlands", "NL"]] as const) {
+    m.set(alias, code);
+  }
+  countryIndex = m;
+  return m;
+}
+
+/** "South Austin, TX" -> {city: "South Austin", region: "TX", country: "US"}. */
+export function parseLocation(input: string): ParsedLocation {
+  const parts = input.split(",").map((p) => p.trim()).filter(Boolean);
+  const display = parts.join(", ");
+  const city = parts[0] ?? input.trim();
+  let region: string | null = null;
+  let country: string | null = null;
+
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    const up = last.toUpperCase();
+    if (US_STATES.has(up) && parts.length === 2) {
+      region = up;
+      country = "US";
+    } else {
+      country = countries().get(normalizeName(last)) ?? null;
+      if (parts.length >= 3) region = parts[1];
+      else if (!country) region = last;
+      if (parts.length >= 3 && US_STATES.has(parts[1].toUpperCase()) && !country) country = "US";
+    }
+  }
+  return { city, region, country, display };
+}
+
+/** Key for question_sets: same city typed slightly differently shares one set. */
+export function cityKey(loc: ParsedLocation): string {
+  return [loc.city, loc.region ?? "", loc.country ?? ""].map(normalizeName).join("|");
+}

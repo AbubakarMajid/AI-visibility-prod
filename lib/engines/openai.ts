@@ -1,0 +1,45 @@
+import "server-only";
+import { env } from "@/lib/env";
+import { openai } from "@/lib/llm";
+import { normalizeDomain, type Citation } from "@/lib/pipeline/match";
+import type { Location, RawAnswer } from "./types";
+
+/** ChatGPT through the Responses API with live web search. */
+export async function ask(question: string, loc: Location, signal?: AbortSignal): Promise<RawAnswer> {
+  const t0 = Date.now();
+  const country = loc.country && /^[A-Z]{2}$/i.test(loc.country) ? loc.country.toUpperCase() : undefined;
+  const res = await openai().responses.create(
+    {
+      model: env("OPENAI_ANSWER_MODEL"),
+      input: question,
+      tools: [
+        {
+          type: "web_search",
+          search_context_size: "low",
+          user_location: { type: "approximate", city: loc.city, region: loc.region ?? undefined, country },
+        },
+      ],
+      max_tool_calls: 2,
+    },
+    { signal },
+  );
+
+  const citations: Citation[] = [];
+  for (const item of res.output) {
+    if (item.type !== "message") continue;
+    for (const part of item.content) {
+      if (part.type !== "output_text") continue;
+      for (const ann of part.annotations) {
+        if (ann.type === "url_citation") {
+          citations.push({ url: ann.url, title: ann.title, domain: normalizeDomain(ann.url) });
+        }
+      }
+    }
+  }
+  return { text: res.output_text ?? "", citations: dedupe(citations), latencyMs: Date.now() - t0 };
+}
+
+function dedupe(cs: Citation[]): Citation[] {
+  const seen = new Set<string>();
+  return cs.filter((c) => (seen.has(c.url) ? false : (seen.add(c.url), true)));
+}
