@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Refreshes the Supabase session and protects /app/*. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return response; // not configured yet (local preview)
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

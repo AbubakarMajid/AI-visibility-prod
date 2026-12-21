@@ -33,3 +33,11 @@ export const CATEGORY_KEYS = Object.keys(CATEGORIES) as [Category, ...Category[]
 export function categoryLabel(c: string): string {
   return (CATEGORIES as Record<string, { label: string }>)[c]?.label ?? c;
 }
+
+export function pluralLabel(label: string): string {
+  if (label.endsWith("repair")) return `${label} services`;
+  if (label.endsWith("s")) return label;
+  if (label.endsWith("ness")) return `${label}es`;
+  if (/[^aeiou]y$/.test(label)) return `${label.slice(0, -1)}ies`;
+  return `${label}s`;
+}

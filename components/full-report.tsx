@@ -1,0 +1,191 @@
+import type { ReactNode } from "react";
+import type { BusinessView, ReportExtras, ScanView } from "@/lib/views";
+import { pluralLabel } from "@/lib/pipeline/categories";
+import { AnswerItem, CompetitorBars, EngineCounts, HowMeasured, initials, ScoreLabelLine, ScoreTile, Section } from "./report-parts";
+import { FixPackTabs, TaskList } from "./report-client";
+import { CopyButton } from "./copy-button";
+
+const KIND_LABEL: Record<string, string> = { directory: "Directory", blog: "Blog list", social: "Social", site: "Website" };
+
+/** The full report body, shared by /app/b/:id and the static /sample. */
+export function FullReport({
+  biz,
+  scan,
+  extras,
+  freeScore,
+  doneTasks,
+  banner,
+  readOnly = false,
+}: {
+  biz: BusinessView;
+  scan: ScanView;
+  extras: ReportExtras;
+  freeScore: number | null;
+  doneTasks: string[];
+  banner?: ReactNode;
+  readOnly?: boolean;
+}) {
+  const you = [biz.name, ...biz.aliases];
+  const total = scan.answered;
+  const missingSources = scan.sources.filter((s) => s.listsYou === false && (s.kind === "directory" || s.kind === "blog"));
+  const gap =
+    missingSources.length >= 2
+      ? `Biggest gap: ${missingSources.length === 2 ? "two" : missingSources.length} sites AI relies on don’t list you.`
+      : missingSources.length === 1
+        ? `Biggest gap: ${missingSources[0].domain}, which AI relies on, doesn’t list you.`
+        : scan.competitors[0]
+          ? `${scan.competitors[0].name} was named most, in ${scan.competitors[0].count}.`
+          : "";
+  const fails = extras.siteChecks.filter((c) => c.status !== "pass");
+  const fine = extras.siteChecks.filter((c) => c.status === "pass");
+  const done = scan.answers.filter((a) => a.status !== "pending");
+  const firstFour = [...done.filter((a) => !a.hit).slice(0, 2), ...done.filter((a) => a.hit).slice(0, 2)].sort((a, b) => a.questionNo - b.questionNo);
+  const restAnswers = done.filter((a) => !firstFour.includes(a));
+
+  return (
+    <div className="flex flex-col gap-6">
+      {banner}
+
+      {/* Summary */}
+      <section className="card flex flex-col gap-5 p-5 shadow-[0_20px_50px_rgba(11,13,18,.06)] sm:p-8">
+        <div className="flex flex-wrap items-center gap-6">
+          <ScoreTile score={scan.score} />
+          <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
+            <div className="text-sm text-muted">
+              {cap(biz.categoryLabel)} · {biz.place}{biz.domain && <> · <span className="mono">{biz.domain}</span></>}
+            </div>
+            <h1 className="m-0 text-[32px] font-semibold leading-[1.05] tracking-[-.04em] sm:text-[40px]">{biz.name}</h1>
+            <p className="m-0 text-[17px] leading-snug text-[#3A3F4B] sm:text-[19px]">
+              Named in <strong className="text-ink">{scan.hits} of {total}</strong> answers. {gap}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted">
+              <ScoreLabelLine label={scan.label} />
+              <span>Estimated from live AI answers</span>
+              <span>· Website linked in {scan.links} of {total}</span>
+            </div>
+            {freeScore != null && (
+              <div className="text-[13px] text-muted">Free check: {freeScore} · Full check: <strong className="text-ink">{scan.score}</strong>, from {total} answers instead of 12, so more accurate</div>
+            )}
+          </div>
+        </div>
+        <div className="border-t border-[#EDEFF3] pt-4">
+          <EngineCounts showSoon={false} perEngine={{ chatgpt: { hits: scan.perEngine.chatgpt.hits, total: scan.perEngine.chatgpt.answered }, gemini: { hits: scan.perEngine.gemini.hits, total: scan.perEngine.gemini.answered } }} />
+        </div>
+      </section>
+
+      {extras.changes && extras.changes.previous_score != null && <WhatChanged changes={extras.changes} />}
+
+      {/* This week */}
+      {extras.tasks.length > 0 && (
+        <Section title="This week" sub="Five things, most impact first. Each takes a few minutes.">
+          <TaskList businessId={biz.id} tasks={extras.tasks} done={doneTasks} readOnly={readOnly} />
+        </Section>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="Who’s ahead of you" sub={`How often each was named, out of ${total} answers.`}>
+          {scan.competitors.length ? (
+            <CompetitorBars competitors={scan.competitors.slice(0, 12)} you={{ name: biz.name, hits: scan.hits }} total={total} />
+          ) : (
+            <p className="m-0 text-[15px] text-muted">AI didn’t name specific competitors for these questions.</p>
+          )}
+        </Section>
+        <Section title="What the AI said" sub="Tap a question to read the answer." className="!pb-3">
+          {firstFour.map((a) => <AnswerItem key={a.id} a={a} you={you} />)}
+          {restAnswers.length > 0 && (
+            <details className="border-t border-[#EDEFF3] pt-3">
+              <summary className="pb-2 text-[15px] font-semibold text-blue">All {done.length} answers →</summary>
+              {restAnswers.map((a) => <AnswerItem key={a.id} a={a} you={you} />)}
+            </details>
+          )}
+        </Section>
+      </div>
+
+      {/* Sources */}
+      {scan.sources.length > 0 && (
+        <Section title="Where AI finds your competitors" sub="The sites ChatGPT and Gemini used most. Get onto the ones that don’t list you.">
+          {scan.sources.slice(0, 6).map((s) => (
+            <div key={s.domain} className="flex flex-wrap items-center gap-3 border-t border-[#EDEFF3] py-3.5 sm:flex-nowrap">
+              <div className="min-w-0 flex-[1_1_240px]">
+                <div className="mono truncate text-[15px] font-medium">{s.kind === "blog" && s.title ? `“${s.title.slice(0, 70)}”` : s.domain}</div>
+                <div className="text-sm text-muted">{KIND_LABEL[s.kind]} · used in {s.count} {s.count === 1 ? "answer" : "answers"}{s.kind === "blog" && <> · <span className="mono">{s.domain}</span></>}</div>
+              </div>
+              {s.listsYou === true ? <span className="pill-yes">Lists you</span> : s.listsYou === false ? <span className="pill-no">{s.kind === "blog" ? "Not included" : "Not listed"}</span> : <span className="pill-check">Check</span>}
+              {s.listsYou !== true && s.kind === "directory" && extras.fixPack && (
+                <CopyButton text={extras.fixPack.listing_description} label="Get listed ↗" openUrl={`https://${s.domain}`} />
+              )}
+              {s.listsYou !== true && s.kind === "blog" && extras.fixPack && <CopyButton text={extras.fixPack.pitch_email} label="Copy pitch email" />}
+            </div>
+          ))}
+          {scan.sources.length > 6 && (
+            <details className="border-t border-[#EDEFF3] pt-3">
+              <summary className="text-[15px] font-semibold text-blue">Show all {scan.sources.length} sources</summary>
+              <div className="mono mt-3 flex flex-wrap gap-2 text-[13px]">
+                {scan.sources.slice(6).map((s) => <span key={s.domain} className="rounded-md bg-page px-2 py-1">{s.domain} · {s.count}</span>)}
+              </div>
+            </details>
+          )}
+        </Section>
+      )}
+
+      {/* Website */}
+      {extras.siteChecks.length > 0 && biz.domain && (
+        <Section
+          title="Your website"
+          sub={<><span className="mono">{biz.domain}</span> · {fails.length} {fails.length === 1 ? "thing" : "things"} to fix, {fine.length} already fine</>}
+        >
+          {fails.map((c) => (
+            <div key={c.key} className="flex flex-wrap items-center gap-3 border-t border-[#EDEFF3] py-3.5 sm:flex-nowrap">
+              {c.status === "fail" ? <span className="pill-no">Fix</span> : <span className="pill-check">Check</span>}
+              <div className="min-w-0 flex-[1_1_240px]"><strong className="block font-semibold">{c.label}</strong><span className="text-sm text-muted">{c.detail}</span></div>
+              {c.fix === "robots" && extras.fixPack && <CopyButton text={extras.fixPack.robots_txt} label="Copy fix" />}
+              {c.fix === "schema" && <a href="#paste" className="btn btn-sm">Get code</a>}
+              {c.fix === "faq" && <a href="#paste" className="btn btn-sm">Get 5 answers</a>}
+              {c.fix === "llms" && <a href="#paste" className="btn btn-sm">Get file</a>}
+            </div>
+          ))}
+          {fine.length > 0 && (
+            <details className="border-t border-[#EDEFF3] pt-3">
+              <summary className="text-[15px] font-semibold text-blue">Show the {fine.length} that are fine</summary>
+              <p className="mb-0 mt-2 text-sm text-muted">{fine.map((c) => `✓ ${c.label}`).join(" · ")}</p>
+            </details>
+          )}
+        </Section>
+      )}
+
+      {/* Ready to paste */}
+      {extras.fixPack && (
+        <Section id="paste" title="Ready to paste" sub={<>Written for {biz.name}. Fill in anything in [brackets].</>}>
+          <FixPackTabs pack={extras.fixPack} />
+        </Section>
+      )}
+
+      <HowMeasured kind="full" city={biz.city} />
+      <p className="m-0 px-1 text-[13px] text-faint">
+        Questions are the same every week for {pluralLabel(biz.categoryLabel)} in {biz.city}, so scores compare week to week.
+      </p>
+    </div>
+  );
+}
+
+function WhatChanged({ changes }: { changes: NonNullable<ReportExtras["changes"]> }) {
+  const d = changes.score_delta ?? 0;
+  const items: ReactNode[] = [];
+  for (const g of changes.gained.slice(0, 3)) items.push(<><span className="font-semibold text-blue">✓ Gained</span> a mention: <span className="mono text-[13px]">“{g.question}”</span> on {g.engine === "chatgpt" ? "ChatGPT" : "Gemini"}</>);
+  for (const g of changes.lost.slice(0, 3)) items.push(<><strong>Lost</strong> a mention: <span className="mono text-[13px]">“{g.question}”</span> on {g.engine === "chatgpt" ? "ChatGPT" : "Gemini"}</>);
+  for (const c of changes.new_competitors) items.push(<><strong>× New competitor:</strong> {c} is now in the top 5</>);
+  return (
+    <Section title="What changed since last week" right={<span className={`text-[15px] font-semibold ${d >= 0 ? "text-blue" : "text-ink"}`}>{d > 0 ? "↑" : d < 0 ? "↓" : "→"} {changes.previous_score} → {changes.previous_score! + d}</span>}>
+      {items.length ? (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {items.map((it, i) => <li key={i} className="border-t border-[#EDEFF3] py-3 text-[15px]">{it}</li>)}
+        </ul>
+      ) : (
+        <p className="m-0 text-[15px] text-muted">No change in which questions name you. Scores move a few points between scans even when nothing changed.</p>
+      )}
+    </Section>
+  );
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export { initials };

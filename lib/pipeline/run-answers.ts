@@ -42,7 +42,8 @@ export type StepResult = {
   completed: number;
   perEngine: Record<Engine, { done: number; total: number; named: number }>;
   namedSoFar: number;
-  newest: { engine: Engine; question: string; text: string; mentioned: boolean | null } | null;
+  newest: { engine: Engine; question: string; text: string; mentioned: boolean | null; names: string[] } | null;
+  answers: { engine: Engine; question: string; questionNo: number; status: string; hit: boolean; rank: number | null }[];
 };
 
 /**
@@ -205,7 +206,7 @@ export async function progress(scanId: string): Promise<StepResult> {
   const db = supabaseAdmin();
   const [scan, rows] = await Promise.all([
     db.from("scans").select("status, total").eq("id", scanId).single(),
-    db.from("answers").select("engine, question, status, text, mentioned, linked, finished_at").eq("scan_id", scanId),
+    db.from("answers").select("engine, question, question_no, status, text, mentioned, linked, rank, businesses, finished_at").eq("scan_id", scanId).order("question_no"),
   ]);
   const answers = rows.data ?? [];
   const perEngine = {
@@ -236,7 +237,21 @@ export async function progress(scanId: string): Promise<StepResult> {
     perEngine,
     namedSoFar: named,
     newest: newestRow
-      ? { engine: newestRow.engine as Engine, question: newestRow.question, text: String(newestRow.text).slice(0, 600), mentioned: newestRow.mentioned || newestRow.linked }
+      ? {
+          engine: newestRow.engine as Engine,
+          question: newestRow.question,
+          text: String(newestRow.text).slice(0, 700),
+          mentioned: newestRow.mentioned || newestRow.linked,
+          names: ((newestRow.businesses ?? []) as { name: string }[]).map((b) => b.name),
+        }
       : null,
+    answers: answers.map((a) => ({
+      engine: a.engine as Engine,
+      question: a.question,
+      questionNo: a.question_no,
+      status: a.status,
+      hit: a.status === "done" && !!(a.mentioned || a.linked),
+      rank: a.rank,
+    })),
   };
 }

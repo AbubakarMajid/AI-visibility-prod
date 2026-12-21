@@ -1,0 +1,52 @@
+"use client";
+import { useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+
+/** Magic link or Google; both come back through /auth/callback?next=… */
+export function SignInForm({ next, cta = "Email me a sign-in link" }: { next: string; cta?: string }) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [message, setMessage] = useState<string | null>(null);
+
+  const redirectTo = () => `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+
+  async function sendLink(e?: React.FormEvent) {
+    e?.preventDefault();
+    setState("sending");
+    const { error } = await supabaseBrowser().auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: redirectTo() } });
+    if (error) {
+      setState("error");
+      setMessage(error.message.includes("rate") ? "Too many links sent. Wait a minute and try again." : error.message);
+    } else setState("sent");
+  }
+
+  async function google() {
+    await supabaseBrowser().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo() } });
+  }
+
+  if (state === "sent") {
+    return (
+      <div className="flex flex-col gap-2">
+        <h3 className="m-0 text-[22px] font-semibold tracking-[-.02em]">Check your inbox</h3>
+        <p className="m-0 text-[15px] leading-relaxed text-[#3A3F4B]">
+          We sent a sign-in link to <strong>{email}</strong>. It works for an hour and brings you back here.
+        </p>
+        <p className="m-0 text-sm">
+          <button type="button" className="text-blue underline" onClick={() => sendLink()}>Resend</button> ·{" "}
+          <button type="button" className="text-blue underline" onClick={() => setState("idle")}>Use a different email</button>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={sendLink} className="flex flex-col gap-3">
+      <label htmlFor="email" className="text-sm font-semibold">Email</label>
+      <input id="email" type="email" required className="input !rounded-xl" placeholder="you@yourbusiness.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+      <button className="btn btn-primary w-full" disabled={state === "sending"}>{state === "sending" ? "Sending…" : cta}</button>
+      {state === "error" && <p role="alert" className="m-0 text-sm text-ink">{message}</p>}
+      <div className="flex items-center gap-3 text-xs text-faint"><span className="h-px flex-1 bg-rule" />or<span className="h-px flex-1 bg-rule" /></div>
+      <button type="button" className="btn w-full" onClick={google}>Continue with Google</button>
+    </form>
+  );
+}

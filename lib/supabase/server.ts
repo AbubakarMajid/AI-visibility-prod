@@ -24,6 +24,7 @@ export async function supabaseServer() {
 }
 
 export async function getUser() {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return null; // not configured yet (local preview)
   const sb = await supabaseServer();
   const { data } = await sb.auth.getUser();
   return data.user ?? null;
