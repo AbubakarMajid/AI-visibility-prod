@@ -1,0 +1,13 @@
+import { createClient } from "@supabase/supabase-js";
+const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+const id = process.argv[2];
+const s = await db.from("scans").select("status,score,mentions,links,answered,total,started_at,finished_at,error").eq("id", id).single();
+console.log(s.data);
+const a = await db.from("answers").select("question_no,question,mentioned,linked,rank,businesses,latency_ms,citations,text").eq("scan_id", id).order("question_no");
+for (const r of a.data) console.log(`Q${r.question_no} ${r.question}\n   mentioned=${r.mentioned} linked=${r.linked} rank=${r.rank} ${r.latency_ms}ms cites=${r.citations?.length} franklinInText=${/franklin/i.test(r.text)}\n   names=${(r.businesses??[]).map(b=>b.name).join(", ")}`);
+const c = await db.from("scan_competitors").select("name,domain,count,best_rank").eq("scan_id", id).order("count",{ascending:false}).limit(8);
+console.log("competitors:", c.data.map(x=>`${x.name}(${x.count})`).join(", "));
+const so = await db.from("scan_sources").select("domain,count,kind").eq("scan_id", id).order("count",{ascending:false}).limit(8);
+console.log("sources:", so.data.map(x=>`${x.domain}(${x.count},${x.kind})`).join(", "));
+const b = await db.from("businesses").select("name,aliases,category,services,phone,site_facts").eq("name","Franklin Barbecue").limit(1).single();
+console.log("biz:", JSON.stringify(b.data).slice(0,400));

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { NavLink, SiteHeader } from "@/components/brand";
-import { AnswerItem, CompetitorBars, EngineCounts, HowMeasured, ScoreLabelLine, ScoreTile, Section } from "@/components/report-parts";
+import { AnswerItem, CompetitorBars, EngineCounts, engineNames, HowMeasured, ScoreLabelLine, ScoreTile, Section } from "@/components/report-parts";
 import { UnlockButton } from "@/components/unlock-modal";
 import { checkScanAccess } from "@/lib/api";
 import { getUserPlan } from "@/lib/entitlements";
@@ -83,7 +83,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
         </section>
 
         {/* Competitors */}
-        <Section title="Recommended instead of you" sub={`Out of ${scan.answered} answers from ChatGPT and Gemini.`}>
+        <Section title="Recommended instead of you" sub={`Out of ${scan.answered} answers from ${engineNames(scan.perEngine)}.`}>
           {others > 0 ? (
             <CompetitorBars competitors={scan.competitors.slice(0, 7)} you={{ name: biz.name, hits: scan.hits }} total={scan.answered} />
           ) : (

@@ -128,7 +128,7 @@ export function ReportScanning({ scanId, total: initialTotal }: { scanId: string
   return (
     <div className="card flex flex-col gap-4 p-6 sm:p-8" aria-live="polite">
       <strong className="flex items-center gap-2 text-[17px]"><span className="spin inline-block h-4 w-4 rounded-full border-2 border-blue border-t-transparent" /> Your full report is being written</strong>
-      <p className="m-0 text-[15px] text-muted">Asking ChatGPT and Gemini 10 questions each, then checking your website and the sites AI cites. Usually under two minutes. You can leave this page; it keeps going.</p>
+      <p className="m-0 text-[15px] text-muted">Asking AI assistants 10 questions, then checking your website and the sites AI cites. Usually under two minutes. You can leave this page; it keeps going.</p>
       <div className="flex items-center gap-4">
         <div className="h-2 flex-1 rounded-full bg-[#E3E6EC]"><div className="h-2 rounded-full bg-blue transition-[width] duration-500" style={{ width: `${Math.max(3, pct)}%` }} /></div>
         <span className="text-sm"><strong>{p.completed} of {p.total}</strong> answers · named you in {p.namedSoFar}</span>

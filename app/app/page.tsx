@@ -199,7 +199,7 @@ function EmptyState({ plan, limit, freeOnly }: { plan: string; limit: number; fr
         )}
       </section>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {[["Full check now", "20 answers from ChatGPT and Gemini."], ["Your first 5 fixes", "Written for you, ready to paste."], ["A re-check every week", "Your score and changes, emailed."]].map(([t, d]) => (
+        {[["Full check now", "10 questions your customers ask, on every AI we check."], ["Your first 5 fixes", "Written for you, ready to paste."], ["A re-check every week", "Your score and changes, emailed."]].map(([t, d]) => (
           <li key={t} className="rounded-[20px] border border-rule bg-white p-5"><strong className="block">{t}</strong><span className="text-sm text-muted">{d}</span></li>
         ))}
       </ul>

@@ -64,6 +64,11 @@ export function EngineCounts({ perEngine, showSoon = true }: { perEngine: Record
   );
 }
 
+/** "ChatGPT and Gemini", or just the engines this scan actually asked. */
+export function engineNames(perEngine: Record<Engine, { total: number }>) {
+  return (["chatgpt", "gemini"] as Engine[]).filter((e) => perEngine[e].total > 0).map((e) => ENGINE_LABEL[e]).join(" and ");
+}
+
 export function initials(name: string) {
   const w = name.replace(/[^A-Za-z0-9 ]/g, "").replace(/([a-z])([A-Z])/g, "$1 $2").split(/\s+/).filter((x) => x && !/^(the|and|of)$/i.test(x));
   return ((w[0]?.[0] ?? "") + (w[1]?.[0] ?? w[0]?.[1] ?? "")).toUpperCase();

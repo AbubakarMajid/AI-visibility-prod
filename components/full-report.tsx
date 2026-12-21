@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { BusinessView, ReportExtras, ScanView } from "@/lib/views";
 import { pluralLabel } from "@/lib/pipeline/categories";
-import { AnswerItem, CompetitorBars, EngineCounts, HowMeasured, initials, ScoreLabelLine, ScoreTile, Section } from "./report-parts";
+import { AnswerItem, CompetitorBars, EngineCounts, engineNames, HowMeasured, initials, ScoreLabelLine, ScoreTile, Section } from "./report-parts";
 import { FixPackTabs, TaskList } from "./report-client";
 import { CopyButton } from "./copy-button";
 
@@ -103,7 +103,7 @@ export function FullReport({
 
       {/* Sources */}
       {scan.sources.length > 0 && (
-        <Section title="Where AI finds your competitors" sub="The sites ChatGPT and Gemini used most. Get onto the ones that don’t list you.">
+        <Section title="Where AI finds your competitors" sub={`The sites ${engineNames(scan.perEngine)} used most. Get onto the ones that don’t list you.`}>
           {scan.sources.slice(0, 6).map((s) => (
             <div key={s.domain} className="flex flex-wrap items-center gap-3 border-t border-[#EDEFF3] py-3.5 sm:flex-nowrap">
               <div className="min-w-0 flex-[1_1_240px]">
