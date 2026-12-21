@@ -74,7 +74,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EDEFF3] pt-5">
-            <EngineCounts perEngine={{ chatgpt: { hits: scan.perEngine.chatgpt.hits, total: scan.perEngine.chatgpt.answered }, gemini: { hits: scan.perEngine.gemini.hits, total: scan.perEngine.gemini.answered } }} />
+            <EngineCounts perEngine={scan.perEngine} />
             <div className="flex flex-wrap gap-2.5">
               <a href="#answer" className="btn">Read the answers</a>
               <a href="#unlock" className="btn btn-primary">See how to fix it</a>
@@ -128,7 +128,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
           </div>
         </section>
 
-        <HowMeasured kind="free" city={biz.city} />
+        <HowMeasured kind="free" city={biz.city} geminiOff={scan.perEngine.gemini.total === 0} />
       </main>
     </div>
   );
@@ -137,9 +137,10 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function PartialNotice({ scan }: { scan: Awaited<ReturnType<typeof loadScan>> & object }) {
-  const failedEngine = scan.perEngine.gemini.failed >= scan.perEngine.chatgpt.failed ? "Gemini" : "ChatGPT";
-  const failed = Math.max(scan.perEngine.gemini.failed, scan.perEngine.chatgpt.failed);
-  const asked = scan.total / 2;
+  const worst = scan.perEngine.gemini.failed >= scan.perEngine.chatgpt.failed ? "gemini" : "chatgpt";
+  const failedEngine = worst === "gemini" ? "Gemini" : "ChatGPT";
+  const failed = scan.perEngine[worst].failed;
+  const asked = scan.perEngine[worst].total;
   return (
     <div className="rounded-[18px] border border-rule bg-white px-4 py-3 text-[14px] text-[#3A3F4B]">
       <strong className="text-ink">! {failedEngine} didn’t answer {failed} of {asked} questions.</strong> It timed out. Your score uses the {scan.answered} answers we did get, so it’s less steady than usual.

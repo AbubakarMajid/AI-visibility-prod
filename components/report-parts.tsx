@@ -37,15 +37,23 @@ export function ScoreLabelLine({ label }: { label: string | null }) {
   );
 }
 
-export function EngineCounts({ perEngine, showSoon = true }: { perEngine: Record<Engine, { hits: number; total: number }>; showSoon?: boolean }) {
+/** `total` = answers asked of that engine; 0 means it wasn't connected for this scan. */
+export function EngineCounts({ perEngine, showSoon = true }: { perEngine: Record<Engine, { hits: number; answered: number; total: number }>; showSoon?: boolean }) {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#3A3F4B]">
-      {(["chatgpt", "gemini"] as Engine[]).map((e) => (
-        <span key={e} className="flex items-center gap-2">
-          <EngineLogo engine={e} />
-          {ENGINE_LABEL[e]} <strong className="text-ink">{perEngine[e].hits} of {perEngine[e].total}</strong>
-        </span>
-      ))}
+      {(["chatgpt", "gemini"] as Engine[]).map((e) =>
+        perEngine[e].total === 0 ? (
+          <span key={e} className="flex items-center gap-2 text-faint">
+            <EngineLogo engine={e} dim />
+            {ENGINE_LABEL[e]} not connected
+          </span>
+        ) : (
+          <span key={e} className="flex items-center gap-2">
+            <EngineLogo engine={e} />
+            {ENGINE_LABEL[e]} <strong className="text-ink">{perEngine[e].hits} of {perEngine[e].answered}</strong>
+          </span>
+        ),
+      )}
       {showSoon && (
         <span className="flex items-center gap-2 text-faint">
           <EngineLogo engine="perplexity" dim />
@@ -171,15 +179,16 @@ export function Section({ title, sub, right, children, id, className = "" }: { t
   );
 }
 
-export function HowMeasured({ kind, city }: { kind: "free" | "full"; city: string }) {
+export function HowMeasured({ kind, city, geminiOff = false }: { kind: "free" | "full"; city: string; geminiOff?: boolean }) {
   return (
     <details className="px-1 pt-1">
       <summary className="text-sm font-medium text-muted">How we measure this</summary>
       <p className="mt-2.5 max-w-[720px] text-sm leading-relaxed text-muted">
-        We ask ChatGPT (with web search) and Gemini (with Google Search) {kind === "free" ? "6" : "10"} questions your customers ask, with the location set to {city}.
+        We ask ChatGPT (with web search){geminiOff ? "" : " and Gemini (with Google Search)"} {kind === "free" ? "6" : "10"} questions your customers ask, with the location set to {city}.
         Your score is the share of answers that name you or link your website. The apps also personalise answers for each person, and answers vary between runs, so
         this is an estimate. The raw answers are your evidence.{" "}
-        {kind === "free" ? "The full report asks 10 questions on both engines and re-checks every week." : "Website checks read your site directly and are exact."}
+        {kind === "free" ? "The full report asks 10 questions and re-checks every week." : "Website checks read your site directly and are exact."}
+        {geminiOff && " Gemini wasn’t connected for this scan, so the score uses ChatGPT only."}
       </p>
     </details>
   );

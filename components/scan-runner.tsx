@@ -95,11 +95,17 @@ export function ScanRunner({ scanId, kind, initial, business }: { scanId: string
           <span className="whitespace-nowrap text-[14px]"><strong>{p.completed} of {p.total}</strong> answers in</span>
         </div>
         <div className="flex flex-wrap gap-2 text-[13px]">
-          {(["chatgpt", "gemini"] as Engine[]).map((e) => (
-            <span key={e} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1 pl-1 pr-3">
-              <EngineLogo engine={e} size={22} /> {ENGINE_LABEL[e]} · {p.perEngine[e].done} of {p.perEngine[e].total}
-            </span>
-          ))}
+          {(["chatgpt", "gemini"] as Engine[]).map((e) =>
+            p.perEngine[e].total === 0 ? (
+              <span key={e} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1 pl-1 pr-3 text-faint">
+                <EngineLogo engine={e} size={22} dim /> {ENGINE_LABEL[e]} · not connected
+              </span>
+            ) : (
+              <span key={e} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1 pl-1 pr-3">
+                <EngineLogo engine={e} size={22} /> {ENGINE_LABEL[e]} · {p.perEngine[e].done} of {p.perEngine[e].total}
+              </span>
+            ),
+          )}
           <span className="rounded-full bg-tint px-3 py-1.5 text-blue">Named you so far: <strong>{p.namedSoFar} of {p.completed}</strong></span>
         </div>
 

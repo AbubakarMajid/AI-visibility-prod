@@ -64,12 +64,12 @@ export function FullReport({
               <span>· Website linked in {scan.links} of {total}</span>
             </div>
             {freeScore != null && (
-              <div className="text-[13px] text-muted">Free check: {freeScore} · Full check: <strong className="text-ink">{scan.score}</strong>, from {total} answers instead of 12, so more accurate</div>
+              <div className="text-[13px] text-muted">Free check: {freeScore} · Full check: <strong className="text-ink">{scan.score}</strong>, from {total} answers instead of the free check’s 6 questions, so more accurate</div>
             )}
           </div>
         </div>
         <div className="border-t border-[#EDEFF3] pt-4">
-          <EngineCounts showSoon={false} perEngine={{ chatgpt: { hits: scan.perEngine.chatgpt.hits, total: scan.perEngine.chatgpt.answered }, gemini: { hits: scan.perEngine.gemini.hits, total: scan.perEngine.gemini.answered } }} />
+          <EngineCounts showSoon={false} perEngine={scan.perEngine} />
         </div>
       </section>
 
@@ -160,7 +160,7 @@ export function FullReport({
         </Section>
       )}
 
-      <HowMeasured kind="full" city={biz.city} />
+      <HowMeasured kind="full" city={biz.city} geminiOff={scan.perEngine.gemini.total === 0} />
       <p className="m-0 px-1 text-[13px] text-faint">
         Questions are the same every week for {pluralLabel(biz.categoryLabel)} in {biz.city}, so scores compare week to week.
       </p>

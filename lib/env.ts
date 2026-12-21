@@ -15,6 +15,7 @@ const schema = z.object({
   OPENAI_EXTRACT_MODEL: z.string().min(1),
   GEMINI_API_KEY: z.string().min(1),
   GEMINI_MODEL: z.string().min(1),
+  ENABLED_ENGINES: z.string().default("chatgpt,gemini"),
   NEXT_PUBLIC_PADDLE_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
   PADDLE_API_KEY: z.string().min(1),
   PADDLE_WEBHOOK_SECRET: z.string().min(1),

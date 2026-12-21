@@ -1,5 +1,5 @@
 import "server-only";
-import { ENGINES } from "@/lib/engines/types";
+import { activeEngines } from "@/lib/engines";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { FREE_QUESTIONS, FULL_QUESTIONS, getQuestionSet } from "./questions";
 import type { ParsedLocation } from "./location";
@@ -22,12 +22,12 @@ export async function createScan(
 
   const scan = await db
     .from("scans")
-    .insert({ business_id: business.id, question_set_id: set.id, kind, status: "queued", total: questions.length * ENGINES.length })
+    .insert({ business_id: business.id, question_set_id: set.id, kind, status: "queued", total: questions.length * activeEngines().length })
     .select("id")
     .single();
   if (scan.error) throw scan.error;
 
-  const rows = questions.flatMap((q, i) => ENGINES.map((engine) => ({ scan_id: scan.data.id, engine, question_no: i + 1, question: q.q, run_no: 1 })));
+  const rows = questions.flatMap((q, i) => activeEngines().map((engine) => ({ scan_id: scan.data.id, engine, question_no: i + 1, question: q.q, run_no: 1 })));
   const ins = await db.from("answers").insert(rows);
   if (ins.error) throw ins.error;
   return scan.data.id;
@@ -45,7 +45,7 @@ export async function resetScanQuestions(scanId: string, business: Parameters<ty
   const set = await getQuestionSet(business.category, loc, business.services);
   const questions = set.questions.slice(0, scan.data.kind === "free" ? FREE_QUESTIONS : FULL_QUESTIONS);
   await db.from("answers").delete().eq("scan_id", scanId).eq("status", "pending");
-  await db.from("answers").insert(questions.flatMap((q, i) => ENGINES.map((engine) => ({ scan_id: scanId, engine, question_no: i + 1, question: q.q, run_no: 1 }))));
+  await db.from("answers").insert(questions.flatMap((q, i) => activeEngines().map((engine) => ({ scan_id: scanId, engine, question_no: i + 1, question: q.q, run_no: 1 }))));
   await db.from("scans").update({ question_set_id: set.id }).eq("id", scanId);
   return true;
 }

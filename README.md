@@ -55,6 +55,7 @@ tests/               matching, score, rollups, site rules, tasks/diff, replayed 
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase |
 | `OPENAI_API_KEY`, `OPENAI_ANSWER_MODEL`, `OPENAI_EXTRACT_MODEL` | Answering model (needs `web_search`) and small extraction model |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini with Search grounding |
+| `ENABLED_ENGINES` | Engines new scans ask (`chatgpt,gemini`). Set to `chatgpt` while the Gemini key has no billing; reports then show Gemini as “not connected” and score on ChatGPT only. |
 | `NEXT_PUBLIC_PADDLE_ENV`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | Paddle |
 | `NEXT_PUBLIC_PADDLE_PRICE_PRO_MONTHLY`, `…_PRO_YEARLY`, `…_AGENCY_MONTHLY` | Price ids |
 | `RESEND_API_KEY`, `ALERTS_FROM_EMAIL` | Weekly alert emails |

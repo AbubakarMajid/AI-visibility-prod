@@ -1,4 +1,5 @@
 import "server-only";
+import { activeEngines } from "@/lib/engines";
 import { env } from "@/lib/env";
 import { getUserPlan } from "@/lib/entitlements";
 import { AGENCY_PROSPECTS_PER_MONTH, FREE_SCANS_PER_IP_PER_DAY, bumpCounter, getCounter, keys } from "@/lib/rate-limit";
@@ -48,7 +49,7 @@ export async function startFreeScan(input: StartInput, who: { ip: string; anonTo
   } else if ((await getCounter(keys.ip(who.ip))) >= FREE_SCANS_PER_IP_PER_DAY) {
     return { ok: false, status: 429, code: "rate_limited", message: "You've run 3 free checks today. Try again tomorrow." };
   }
-  if ((await getCounter(keys.spend())) + FREE_QUESTIONS * 2 > env("MAX_ENGINE_CALLS_PER_DAY")) {
+  if ((await getCounter(keys.spend())) + FREE_QUESTIONS * activeEngines().length > env("MAX_ENGINE_CALLS_PER_DAY")) {
     return { ok: false, status: 503, code: "busy", message: "We're busy right now. Please try again in an hour." };
   }
 
