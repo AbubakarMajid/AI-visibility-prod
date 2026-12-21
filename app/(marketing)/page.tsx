@@ -27,83 +27,99 @@ const FAQ = [
   ["What do I actually have to do?", "Five things a week, each with the text written for you: a directory listing, a line of website code, a review request. Most take a few minutes."],
   ["Do you post or email anyone for me?", "No. We draft listings, emails and replies; you send them."],
   ["Which AI assistants do you check?", "ChatGPT and Gemini today. Perplexity and Claude are coming soon."],
-  ["How much does it cost?", "The check is free. Pro is $12 a month (or $120 a year) for the full report, fixes and weekly tracking. Agencies can track 5 businesses for $49 a month. Cancel anytime."],
+  ["How much does it cost?", "The check is free. Pro is $12 a month (or $120 a year) for the full report, fixes and weekly tracking. Agencies can track 5 businesses for $49 a month. Both include extra one-off full reports on any website (15 or 25 a month). Cancel anytime."],
 ];
 
 export default function Landing() {
   return (
     <div className="bg-page">
-      <MarketingHeader />
-
       {/* Hero */}
-      <section id="top" className="mx-auto max-w-[1040px] px-5 pb-16 pt-14 text-center sm:px-8 sm:pt-20">
-        <span className="inline-flex items-center gap-2 rounded-full border border-rule bg-white px-3 py-1.5 text-[13px] font-medium text-blue">
-          <span className="flex -space-x-1">
-            <EngineLogo engine="chatgpt" size={20} />
-            <EngineLogo engine="gemini" size={20} />
-            <EngineLogo engine="perplexity" size={20} />
-            <EngineLogo engine="claude" size={20} />
-          </span>
-          Free AI visibility check
-        </span>
-        <h1 className="mx-auto mt-6 max-w-[760px] text-[44px] font-semibold leading-[1.02] tracking-[-.045em] sm:text-[68px]">
-          Is ChatGPT sending customers to you,<br /> <span className="accent whitespace-nowrap text-blue">or next door?</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-[520px] text-[17px] leading-relaxed text-muted sm:text-[18px]">
-          Enter your website and city. See who AI recommends instead of you, and the five fixes that change it.
-        </p>
-        <div className="mx-auto mt-8 max-w-[680px]">
-          <ScanForm />
-        </div>
-        <div className="mt-5 flex flex-wrap justify-center gap-2 text-[13px] text-[#3A3F4B]">
-          {["No signup", "Real AI answers as proof", "Built for local businesses"].map((t) => (
-            <span key={t} className="rounded-full border border-rule bg-white px-3 py-1"><span className="text-blue">✓</span> {t}</span>
-          ))}
-        </div>
-        <p className="mt-5 text-sm text-muted">
-          Tracking from $12/mo · <Link href="/sample" className="font-medium no-underline">See a sample report →</Link>
-        </p>
+      <section id="top" className="relative overflow-hidden border-b border-rule">
+        <div aria-hidden className="grid-bg absolute inset-0 opacity-55" />
+        <Floaters />
+        <MarketingHeader transparent />
 
-        {/* Sample answer card */}
-        <div className="card mx-auto mt-14 grid max-w-[820px] overflow-hidden text-left shadow-[0_24px_60px_rgba(11,13,18,.08)] md:grid-cols-[1.5fr_1fr]">
-          <div className="p-5 sm:p-6">
-            <div className="flex items-center justify-between">
-              <span className="flex gap-1 rounded-full bg-page p-1 text-[12px] font-semibold">
-                <span className="rounded-full bg-white px-3 py-1 shadow-sm">ChatGPT</span>
-                <span className="px-3 py-1 text-muted">Gemini</span>
-              </span>
-              <span className="eyebrow text-[10px]">Location · Austin, TX</span>
-            </div>
-            <div className="mt-5 flex justify-end"><span className="rounded-full bg-ink px-4 py-2 text-[13px] text-white">best dentist in South Austin?</span></div>
-            <p className="mt-4 text-[13px] text-[#3A3F4B]">Here are the dentists people in South Austin recommend most:</p>
-            <ol className="m-0 mt-2 flex list-none flex-col gap-1 p-0 text-[14px]">
-              {[["SD", "Smile Dental", "yelp.com"], ["DC", "DentCare Austin", "healthgrades.com"], ["AD", "Austin Dental Studio", "yelp.com"]].map(([i, n, d], k) => (
-                <li key={n} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${k === 0 ? "bg-[#F5F6FF]" : ""}`}>
-                  <span className="w-3 text-muted">{k + 1}</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F2F4F7] text-[11px] font-bold">{i}</span>
-                  <span className="flex-1 font-semibold">{n}</span>
-                  <span className="mono text-[11px] text-muted">{d}</span>
-                </li>
-              ))}
-              <li className="mt-1 flex items-center gap-3 rounded-xl border border-dashed border-[#B9C2FF] px-3 py-2">
-                <span className="w-3 text-muted">–</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#B9C2FF] text-[12px] font-bold text-blue">?</span>
-                <span className="flex-1"><strong>Oakline Dental</strong> <span className="text-muted">isn’t in this answer</span></span>
-                <span className="pill-no">Not mentioned</span>
-              </li>
-            </ol>
+        <div className="relative mx-auto flex max-w-[880px] flex-col items-center gap-6 px-5 pt-12 text-center sm:px-8 sm:pt-14">
+          <span className="rise inline-flex items-center gap-2.5 rounded-full border border-rule bg-white py-1.5 pl-2 pr-3.5 text-[14px] font-medium text-blue">
+            <span className="flex -space-x-1.5">
+              <EngineLogo engine="chatgpt" size={28} />
+              <EngineLogo engine="gemini" size={28} />
+              <EngineLogo engine="perplexity" size={28} />
+              <EngineLogo engine="claude" size={28} />
+            </span>
+            Free AI visibility check
+          </span>
+          <h1 className="rise m-0 text-[44px] font-semibold leading-[.98] tracking-[-.045em] [animation-delay:.08s] sm:text-[64px] lg:text-[78px]">
+            Is ChatGPT sending customers to you,<br /> <span className="accent whitespace-nowrap text-[1.15em] text-blue">or next door?</span>
+          </h1>
+          <p className="rise m-0 max-w-[600px] text-[17px] leading-normal text-muted [animation-delay:.16s] sm:text-[20px]">
+            Enter your website and city. See who AI recommends instead of you, and the five fixes that change it.
+          </p>
+          <div className="rise w-full max-w-[740px] [animation-delay:.24s]">
+            <ScanForm />
           </div>
-          <div className="border-t border-rule bg-[#FBFBFD] p-5 sm:p-6 md:border-l md:border-t-0">
-            <div className="eyebrow text-[10px]">Your AI visibility</div>
-            <div className="mt-3 flex items-baseline gap-1"><span className="text-[56px] font-bold leading-none tracking-[-.05em] text-blue">2</span><span className="text-2xl text-muted">/12</span></div>
-            <p className="mt-2 text-[13px] text-[#3A3F4B]">customer questions mentioned you</p>
-            <div className="mt-4 grid w-fit grid-cols-6 gap-1.5" aria-hidden>
-              {Array.from({ length: 12 }, (_, i) => (
-                <span key={i} className={`h-5 w-5 rounded-full ${i === 0 || i === 4 ? "bg-blue" : "bg-[#E9EBF0]"}`} />
-              ))}
+          <div className="rise flex flex-wrap justify-center gap-2.5 text-[14px] [animation-delay:.3s]">
+            {["No signup", "Real AI answers as proof", "Built for local businesses"].map((t) => (
+              <span key={t} className="rounded-full border border-rule bg-white px-3.5 py-[7px]"><span className="font-bold text-blue">✓</span> {t}</span>
+            ))}
+          </div>
+          <p className="rise m-0 text-[15px] text-muted [animation-delay:.34s]">
+            Tracking from $12/mo · <Link href="/sample" className="font-semibold no-underline">See a sample report →</Link>
+          </p>
+        </div>
+
+        {/* The list you're not on */}
+        <div className="relative mx-auto max-w-[980px] px-5 pb-20 pt-14 sm:px-8 sm:pb-[88px] sm:pt-16">
+          <div className="rise flex flex-wrap overflow-hidden rounded-[28px] border border-rule bg-white text-left shadow-[0_1px_2px_rgba(11,13,18,.04),0_40px_90px_rgba(11,13,18,.10)] [animation-delay:.4s]">
+            <div className="flex min-w-0 flex-[999_1_440px] flex-col gap-4 p-5 sm:px-7 sm:pb-7 sm:pt-[26px]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="flex gap-1 rounded-full bg-[#F2F4F7] p-1 text-[13px] font-semibold">
+                  <span className="rounded-full bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(11,13,18,.08)]">ChatGPT</span>
+                  <span className="px-3 py-1.5 text-muted">Gemini</span>
+                </span>
+                <span className="mono text-[11px] text-muted">LOCATION · AUSTIN, TX</span>
+              </div>
+              <div className="self-end rounded-[18px_18px_4px_18px] bg-ink px-4 py-[11px] text-[15px] text-white">best dentist in South Austin?</div>
+              <div className="text-[15px] text-[#3A3F4B]">Here are the dentists people in South Austin recommend most:</div>
+              <ol className="relative m-0 flex list-none flex-col gap-1 p-0">
+                <li aria-hidden className="scan-bar absolute inset-x-0 top-0 h-[52px] rounded-xl bg-[rgba(52,82,255,.05)]" />
+                {[["SD", "Smile Dental", "yelp.com"], ["DC", "DentCare Austin", "healthgrades.com"], ["AD", "Austin Dental Studio", "yelp.com"]].map(([i, n, d], k) => (
+                  <li key={n} className="rise relative flex items-center gap-3 px-2.5 py-[9px]" style={{ animationDelay: `${0.7 + k * 0.2}s` }}>
+                    <span className="w-[22px] text-center text-[13px] font-semibold text-muted">{k + 1}</span>
+                    <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[10px] bg-[#F2F4F7] text-[13px] font-bold text-[#3A3F4B]">{i}</span>
+                    <span className="flex-1 font-semibold">{n}</span>
+                    <span className="mono rounded-full border border-[#EDEFF3] bg-page px-[9px] py-[3px] text-[11px] text-muted">{d}</span>
+                  </li>
+                ))}
+                <li className="rise pulse-ring relative mt-1.5 flex items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-[#B9C2FF] bg-[repeating-linear-gradient(135deg,#F7F8FF_0_10px,#FFFFFF_10px_20px)] px-2.5 py-3 [animation-delay:1.5s]">
+                  <span className="w-[22px] text-center text-[13px] font-semibold text-muted">—</span>
+                  <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-[#9AA8FF] bg-white text-[15px] font-bold text-blue">?</span>
+                  <span className="min-w-0 flex-1"><strong>Oakline Dental</strong><span className="text-muted"> isn’t in this answer</span></span>
+                  <span className="pill-no">Not mentioned</span>
+                </li>
+              </ol>
             </div>
-            <p className="mt-5 text-[13px] text-[#3A3F4B]">Most recommended: <strong>Smile Dental</strong> · 9 of 12</p>
-            <Link href="/sample" className="btn btn-sm mt-4 w-full">See the full sample report →</Link>
+            <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-[18px] border-t border-[#EDEFF3] bg-[#F9FAFC] p-5 sm:p-7 md:border-l md:border-t-0">
+              <div className="mono text-[11px] tracking-[.05em] text-muted">YOUR AI VISIBILITY</div>
+              <div>
+                <div className="flex items-baseline gap-1 leading-none">
+                  <span className="text-[76px] font-bold tracking-[-.06em] text-blue">2</span>
+                  <span className="text-[32px] font-semibold tracking-[-.04em] text-[#7A808C]">/12</span>
+                </div>
+                <div className="mt-1.5 text-[15px] text-[#3A3F4B]">customer questions mentioned you</div>
+              </div>
+              <div role="img" aria-label="2 of 12 answers mentioned you" className="grid max-w-[220px] grid-cols-6 gap-2">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <span key={i} className={`rise aspect-square rounded-full ${i === 0 || i === 4 ? "bg-blue" : "bg-[#E6E9F0]"}`} style={{ animationDelay: `${1.7 + i * 0.05}s` }} />
+                ))}
+              </div>
+              <div className="flex gap-3.5 text-[13px] text-muted">
+                <span><span className="mr-1.5 inline-block h-[9px] w-[9px] rounded-full bg-blue" />You</span>
+                <span><span className="mr-1.5 inline-block h-[9px] w-[9px] rounded-full bg-[#E6E9F0]" />A competitor</span>
+              </div>
+              <div className="border-t border-[#EDEFF3] pt-3.5 text-[14px] text-[#3A3F4B]">Most recommended: <strong className="text-ink">Smile Dental</strong> · 9 of 12</div>
+              <Link href="/sample" className="btn mt-auto">See the full sample report →</Link>
+            </div>
           </div>
         </div>
       </section>
@@ -150,7 +166,7 @@ export default function Landing() {
           ))}
         </div>
         <p className="mx-auto mt-5 max-w-[1040px] px-5 text-sm text-muted sm:px-8">
-          Run an agency? Run 25 prospect reports a month from just a website and city. <Link href="/pricing">Agency plan →</Link>
+          Run an agency? Run 25 full reports a month on prospects, from just their website. <Link href="/pricing">Agency plan →</Link>
         </p>
       </section>
 
@@ -223,5 +239,32 @@ export default function Landing() {
       </section>
       <Footer />
     </div>
+  );
+}
+
+/** Soft evidence cards drifting at the hero's edges (hidden under 1180px). */
+function Floaters() {
+  return (
+    <>
+      <div aria-hidden className="floater left-14 top-[110px] w-[220px] px-4 py-3.5 opacity-55 blur-[2px]" style={{ ["--r" as string]: "-2deg" }}>
+        <div className="mono text-[10px] text-muted">GEMINI · “kids dentist South Austin”</div>
+        <div className="mt-1.5 text-[13px] leading-[1.7]">1. <strong>Bright Smile Clinic</strong><br />2. <strong>Smile Dental</strong></div>
+      </div>
+      <div aria-hidden className="floater right-16 top-[90px] w-[240px] px-4 py-3.5 opacity-80" style={{ ["--r" as string]: "2deg", animationDuration: "18s", animationDelay: "-6s" }}>
+        <div className="mb-2 text-[13px] font-semibold">Where ChatGPT looked</div>
+        <div className="flex flex-wrap gap-1.5 text-[12px]">
+          <span className="mono rounded-full bg-[#F2F4F7] px-[9px] py-1">yelp.com</span>
+          <span className="mono rounded-full bg-[#F2F4F7] px-[9px] py-1">healthgrades.com</span>
+        </div>
+      </div>
+      <div aria-hidden className="floater left-24 top-[380px] flex items-center gap-2.5 px-3.5 py-[11px] opacity-80" style={{ ["--r" as string]: "2deg", animationDuration: "15s", animationDelay: "-3s" }}>
+        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue text-[12px] text-white">✓</span>
+        <span className="text-[13px] font-semibold">Listed on yelp.com</span>
+      </div>
+      <div aria-hidden className="floater right-24 top-[370px] w-[180px] px-3.5 py-3 opacity-60 blur-[1.5px]" style={{ ["--r" as string]: "-2deg", animationDuration: "20s", animationDelay: "-9s" }}>
+        <div className="mono text-[10px] text-muted">SCORE · 8 WEEKS</div>
+        <svg width="150" height="34" viewBox="0 0 150 34"><polyline fill="none" stroke="#3452FF" strokeWidth="2.5" strokeLinecap="round" points="2,30 22,29 44,26 66,27 88,20 110,15 130,13 148,5" /></svg>
+      </div>
+    </>
   );
 }

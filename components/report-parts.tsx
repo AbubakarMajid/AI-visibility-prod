@@ -189,7 +189,7 @@ export function HowMeasured({ kind, city, geminiOff = false }: { kind: "free" | 
     <details className="px-1 pt-1">
       <summary className="text-sm font-medium text-muted">How we measure this</summary>
       <p className="mt-2.5 max-w-[720px] text-sm leading-relaxed text-muted">
-        We ask ChatGPT (with web search){geminiOff ? "" : " and Gemini (with Google Search)"} {kind === "free" ? "6" : "10"} questions your customers ask, with the location set to {city}.
+        We ask ChatGPT (with web search){geminiOff ? "" : " and Gemini (with Google Search)"} {kind === "free" ? "6" : "10"} questions your customers ask, {city ? `with the location set to ${city}` : "with no location set"}.
         Your score is the share of answers that name you or link your website. The apps also personalise answers for each person, and answers vary between runs, so
         this is an estimate. The raw answers are your evidence.{" "}
         {kind === "free" ? "The full report asks 10 questions and re-checks every week." : "Website checks read your site directly and are exact."}

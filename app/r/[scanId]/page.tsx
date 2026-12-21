@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { NavLink, SiteHeader } from "@/components/brand";
+import { OneOffButton, TrackButton } from "@/components/businesses-client";
 import { AnswerItem, CompetitorBars, EngineCounts, engineNames, HowMeasured, ScoreLabelLine, ScoreTile, Section } from "@/components/report-parts";
 import { UnlockButton } from "@/components/unlock-modal";
 import { checkScanAccess } from "@/lib/api";
-import { getUserPlan } from "@/lib/entitlements";
+import { getAccessPlan } from "@/lib/entitlements";
 import { pluralLabel } from "@/lib/pipeline/categories";
 import { loadBusiness, loadScan } from "@/lib/views";
 
@@ -21,7 +22,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
   const [biz, scan, plan] = await Promise.all([
     loadBusiness(access.business.id),
     loadScan(scanId),
-    access.userId ? getUserPlan(access.userId) : null,
+    access.userId ? getAccessPlan({ id: access.userId, email: access.userEmail }) : null,
   ]);
   if (!biz || !scan) notFound();
 
@@ -48,7 +49,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
       <main className="mx-auto flex max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-8 sm:px-8 sm:pt-10">
         {sp.cached && (
           <div className="rounded-[18px] border border-rule bg-white px-4 py-3 text-[14px] text-[#3A3F4B]">
-            <strong className="text-ink">Showing a recent check.</strong> {biz.name} in {biz.city} was checked in the last 24 hours, so this is that report. Fresh scans every 24 hours.
+            <strong className="text-ink">Showing a recent check.</strong> {biz.name}{biz.city ? ` in ${biz.city}` : ""} was checked in the last 24 hours, so this is that report. Fresh scans every 24 hours.
           </div>
         )}
         {scan.status === "partial" && <PartialNotice scan={scan} />}
@@ -92,7 +93,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
         </Section>
 
         {/* Answers */}
-        <Section id="answer" title="What the AI said" right={<span className="text-sm text-muted">{shown.length} of {scan.answered} answers · location {biz.city}</span>} className="!pb-3">
+        <Section id="answer" title="What the AI said" right={<span className="text-sm text-muted">{shown.length} of {scan.answered} answers · {biz.city ? `location ${biz.city}` : "no location"}</span>} className="!pb-3">
           {shown.map((a, i) => <AnswerItem key={a.id} a={a} you={you} open={i === 0} />)}
           <div className="border-t border-[#EDEFF3] pb-1 pt-3.5 text-sm text-muted">The other {Math.max(0, scan.total - shown.length)} answers come with the full report.</div>
         </Section>
@@ -104,18 +105,25 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
               Why AI picks them, <span className="accent text-[36px] text-[#9DB0FF] sm:text-[42px]">and how to fix it.</span>
             </h2>
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-base text-[#C9CDD8]">
-              <li>{directoriesMissing > 0 ? <><strong className="text-white">{directoriesMissing} sites</strong> AI uses for {biz.city} {pluralLabel(biz.categoryLabel)}, checked for your listing</> : <><strong className="text-white">The sites</strong> AI uses for {biz.city} {pluralLabel(biz.categoryLabel)}, checked for your listing</>}</li>
+              <li>{directoriesMissing > 0 ? <><strong className="text-white">{directoriesMissing} sites</strong> AI uses for {biz.city ? `${biz.city} ` : ""}{pluralLabel(biz.categoryLabel)}, checked for your listing</> : <><strong className="text-white">The sites</strong> AI uses for {biz.city ? `${biz.city} ` : ""}{pluralLabel(biz.categoryLabel)}, checked for your listing</>}</li>
               <li>{biz.domain ? <><strong className="text-white">{siteProblems > 0 ? `${siteProblems}+ problems` : "Website checks"}</strong> on {biz.domain}, each with a fix to paste</> : <><strong className="text-white">Google profile text</strong> and a listing description, written for you</>}</li>
               <li><strong className="text-white">5 things to do this week</strong>, then a re-check every week</li>
               {top && <li>All 20 answers: see every question where <strong className="text-white">{top.name}</strong> beats you</li>}
             </ul>
             <div className="flex flex-wrap items-center gap-3.5">
               {paid && biz.ownerId === access.userId ? (
-                <Link href={`/app/b/${biz.id}`} className="btn btn-primary min-h-[52px] px-[26px] text-base">Open the full report →</Link>
+                biz.tracked || biz.isCheck ? (
+                  <Link href={`/app/b/${biz.id}`} className="btn btn-primary min-h-[52px] px-[26px] text-base">Open the full report →</Link>
+                ) : (
+                  <span className="flex flex-wrap items-start gap-3">
+                    <TrackButton businessId={biz.id} />
+                    <OneOffButton businessId={biz.id} note={plan?.admin ? "Admin: unlimited" : "Uses 1 Checker report"} />
+                  </span>
+                )
               ) : (
                 <UnlockButton scanId={scanId} businessId={biz.id} businessName={biz.name} user={user} autoOpen={sp.unlock === "1"} plan={plan?.plan ?? "free"} />
               )}
-              <span className="text-sm text-[#8D93A3]">Cancel anytime · Checkout by Paddle</span>
+              {!paid && <span className="text-sm text-[#8D93A3]">Cancel anytime · Checkout by Paddle</span>}
             </div>
           </div>
           <div aria-hidden className="flex min-w-0 flex-[1_1_300px] flex-col gap-3 rounded-[20px] bg-white p-5 text-ink">
@@ -152,7 +160,7 @@ function NothingFound({ city }: { city: string }) {
   return (
     <div className="rounded-2xl bg-page p-4 text-[15px] text-[#3A3F4B]">
       <strong className="block text-ink">AI didn’t name any businesses for these questions</strong>
-      It gave general advice instead. This happens when an area is small or few sources cover it. Try the nearest larger city than {city}.
+      It gave general advice instead. {city ? <>This happens when an area is small or few sources cover it. Try the nearest larger city than {city}.</> : "Try adding a city, or check the business type is right."}
     </div>
   );
 }

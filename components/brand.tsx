@@ -11,9 +11,9 @@ export function BrandMark({ href = "/" }: { href?: string }) {
   );
 }
 
-export function SiteHeader({ children, wide = false, home = "/" }: { children?: ReactNode; wide?: boolean; home?: string }) {
+export function SiteHeader({ children, wide = false, home = "/", transparent = false }: { children?: ReactNode; wide?: boolean; home?: string; transparent?: boolean }) {
   return (
-    <header className="border-b border-rule bg-white">
+    <header className={transparent ? "relative" : "border-b border-rule bg-white"}>
       <div className={`mx-auto flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8 ${wide ? "max-w-[1200px]" : "max-w-[1040px]"}`}>
         <BrandMark href={home} />
         <nav className="flex items-center gap-5 text-[15px] sm:gap-6">{children}</nav>

@@ -43,14 +43,14 @@ export function PricingCards({ user, plan }: { user: User; plan: string }) {
           <div className="text-[44px] font-bold tracking-[-.04em]">{yearly ? "$120" : "$12"}<span className="text-base font-normal text-muted"> / {yearly ? "year" : "month"}</span></div>
           <p className="m-0 text-sm text-[#3A3F4B]">The full report, the fixes, and a weekly re-scan to track progress.</p>
           {plan === "pro" ? <Link href="/app" className="btn">Your plan · open</Link> : <button className="btn btn-primary" onClick={() => buy(yearly ? "pro_yearly" : "pro_monthly")}>Get Pro</button>}
-          <Bullets items={["Everything in Free", "Where AI gets its answers, with actions", "Website AI-readiness check", "Fix pack and weekly plan", "10 questions × 2 engines, every week", "Weekly tracking and email alerts"]} />
+          <Bullets items={["Everything in Free", "Where AI gets its answers, with actions", "Website AI-readiness check", "Fix pack and weekly plan", "10 questions × 2 engines, every week", "Weekly tracking and email alerts", "15 extra full reports a month on any website"]} />
         </div>
         <div className={cardCls}>
           <div className="eyebrow text-[11px]">Agency · up to 5 businesses</div>
           <div className="text-[44px] font-bold tracking-[-.04em]">$49<span className="text-base font-normal text-muted"> / month</span></div>
-          <p className="m-0 text-sm text-[#3A3F4B]">Pro for every client, in one list, plus 25 prospect reports a month.</p>
+          <p className="m-0 text-sm text-[#3A3F4B]">Pro for every client, in one list, plus 25 full reports a month on prospects.</p>
           {plan === "agency" ? <Link href="/app" className="btn">Your plan · open</Link> : <button className="btn" onClick={() => buy("agency_monthly")}>Get Agency</button>}
-          <Bullets items={["Everything in Pro", "Up to 5 businesses", "25 prospect reports a month", "Monthly billing only"]} />
+          <Bullets items={["Everything in Pro", "Up to 5 businesses", "25 extra full reports a month", "Monthly billing only"]} />
         </div>
       </div>
     </>

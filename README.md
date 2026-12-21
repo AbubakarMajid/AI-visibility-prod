@@ -52,14 +52,15 @@ tests/               matching, score, rollups, site rules, tasks/diff, replayed 
 | `NEXT_PUBLIC_SITE_URL` | Public origin, used for auth and checkout redirects |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase |
 | `OPENAI_API_KEY`, `OPENAI_ANSWER_MODEL`, `OPENAI_EXTRACT_MODEL` | Answering model (needs `web_search`) and small extraction model |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini with Search grounding |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini with Search grounding (AI Studio key) |
+| `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_VERTEX_CREDENTIALS` | Optional: run Gemini on Vertex AI instead of the API key. Credentials are the service-account JSON, base64-encoded. When the project is set, Vertex is used. |
 | `ENABLED_ENGINES` | Engines new scans ask (`chatgpt,gemini`). Set to `chatgpt` while the Gemini key has no billing; reports then show Gemini as “not connected” and score on ChatGPT only. |
 | `NEXT_PUBLIC_PADDLE_ENV`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | Paddle |
 | `NEXT_PUBLIC_PADDLE_PRICE_PRO_MONTHLY`, `…_PRO_YEARLY`, `…_AGENCY_MONTHLY` | Price ids |
 | `RESEND_API_KEY`, `ALERTS_FROM_EMAIL` | Weekly alert emails |
 | `CRON_SECRET` | Bearer for `/api/cron/weekly` (16+ chars) |
 | `MAX_ENGINE_CALLS_PER_DAY` | Hard daily cap on engine calls. When it's hit, new free checks show "busy" |
-| `ADMIN_EMAILS` | Comma-separated. Shows "Re-scan now" on reports |
+| `ADMIN_EMAILS` | Comma-separated. Admin accounts skip every limit without a subscription: Agency features with 50 business slots, unlimited Checker and question re-scans, no free-check daily limit, weekly scans kept, and "Re-scan now" on reports. The daily engine-call cap (`MAX_ENGINE_CALLS_PER_DAY`) still applies. |
 
 ## Decisions not covered by the plan
 
@@ -69,6 +70,10 @@ tests/               matching, score, rollups, site rules, tasks/diff, replayed 
 - **24 h cache for a different visitor:** the recent free scan is copied to a new business row owned by the new visitor's anon cookie. There are no engine calls, and it doesn't count against limits.
 - **Downgrades:** when tracked businesses exceed the new limit, all are paused (`tracking_paused`). My businesses asks which to keep. An upgrade resumes them all.
 - **Copy:** the design's FAQ said questions are repeated. Per the plan each question is asked once per engine, so the copy now says "the same questions every week".
+- **Optional location:** the location field can be left blank. Questions are then written without any place (no "near me", hours or landmarks), ChatGPT searches without a user location, and the fix pack's JSON-LD drops the address.
+- **Editable questions:** each tracked business has a Questions page (all questions, how each engine is asked, last result per question). Owners can edit 3–10 questions; saving starts a fresh full scan right away (3 per business per day, unlimited for admins). The chart marks the week questions changed, so a jump isn't read as progress.
+- **Review before asking:** scans the user starts (free check, Checker, adding a business) wait with `scans.approved_at` null. The user reads and can reword the questions, then `POST /api/scans/:id/approve` starts them. Nothing is sent to an engine before that. Weekly re-scans, the post-payment scan and scans after editing questions start on their own. A first full scan keeps matching answers from a free check under 24 h old and asks only the rest.
+- **Checker:** Pro gets 15 and Agency 25 extra full reports a month on any website, separate from the weekly tracked businesses. Checks are one-off businesses (`is_check`) that never count toward the plan's business limit and are never re-scanned. This replaces Agency's "prospect checks".
 - **Delete account** (drawn on Billing) isn't built. Use the Supabase dashboard.
 
 ## Cut (and why)

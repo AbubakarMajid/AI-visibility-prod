@@ -1,13 +1,11 @@
 import "server-only";
-import * as cheerio from "cheerio";
-import { safeFetch } from "@/lib/safe-fetch";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { diffScans, type DiffInput } from "./diff";
 import { buildFixPack } from "./fix-pack";
-import { linksDomain, mentionsName } from "./match";
 import type { BusinessRow } from "./run-answers";
 import { computeScore } from "./score";
 import { auditSite } from "./site-audit";
+import { reviewSources, type ReviewedSource } from "./source-review";
 import { buildTasks } from "./tasks";
 
 const CUSTOMER_WORD: Record<string, string> = {
@@ -44,26 +42,17 @@ export async function buildReport(scanId: string, biz: BusinessRow, done: { text
   await db.from("reports").upsert({ scan_id: scanId, site_checks: audit.checks, fix_pack: fixPack, tasks, changes });
 }
 
-/** Fetch the top 5 cited pages and string-match the business to set `lists_you`. */
+/** Read the most-cited pages, classify them and save kind, lists_you and how_to. */
 async function checkTopSources(scanId: string, biz: BusinessRow) {
   const db = supabaseAdmin();
-  const { data } = await db.from("scan_sources").select("id, domain, top_url, title, count, kind, lists_you").eq("scan_id", scanId).order("count", { ascending: false });
-  const rows = data ?? [];
+  const { data } = await db.from("scan_sources").select("id, domain, top_url, title, count, kind, lists_you, how_to").eq("scan_id", scanId).order("count", { ascending: false });
+  const rows = (data ?? []) as ReviewedSource[];
+  const before = new Map(rows.map((r) => [r.id, JSON.stringify(r)]));
+  await reviewSources(rows, biz);
   await Promise.all(
-    rows.slice(0, 5).map(async (r) => {
-      if (!r.top_url) return;
-      try {
-        const page = await safeFetch(r.top_url, 6000); // follows Gemini's redirect links too
-        const $ = cheerio.load(page.body);
-        $("script, style, noscript").remove();
-        const text = $("body").text().replace(/\s+/g, " ");
-        r.lists_you = mentionsName(text, biz.name, biz.aliases) || linksDomain(page.body, [], biz.domain);
-        const title = $("title").first().text().trim();
-        await db.from("scan_sources").update({ lists_you: r.lists_you, top_url: page.url, title: r.title ?? (title || null) }).eq("id", r.id);
-      } catch {
-        // Blocked or slow page: leave lists_you unknown.
-      }
-    }),
+    rows
+      .filter((r) => before.get(r.id) !== JSON.stringify(r))
+      .map((r) => db.from("scan_sources").update({ kind: r.kind, lists_you: r.lists_you, top_url: r.top_url, title: r.title, how_to: r.how_to }).eq("id", r.id)),
   );
   return rows;
 }

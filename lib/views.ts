@@ -22,7 +22,7 @@ export type AnswerView = {
 };
 
 export type CompetitorView = { name: string; domain: string | null; count: number; bestRank: number | null };
-export type SourceView = { domain: string; topUrl: string | null; title: string | null; count: number; kind: string; listsYou: boolean | null };
+export type SourceView = { domain: string; topUrl: string | null; title: string | null; count: number; kind: string; listsYou: boolean | null; howTo?: string | null };
 
 export type BusinessView = {
   id: string;
@@ -40,6 +40,7 @@ export type BusinessView = {
   trackingPaused: boolean;
   nextScanAt: string | null;
   siteFacts: { hasLocalBusinessJsonLd?: boolean; hasFaq?: boolean } | null;
+  isCheck?: boolean; // one-off Checker report
 };
 
 export type ScanView = {
@@ -69,8 +70,9 @@ export type ReportExtras = {
   changes: Changes | null;
 };
 
-export function placeOf(b: { city: string; region: string | null }) {
-  return [b.city, b.region].filter(Boolean).join(", ");
+/** "Austin, TX", or "No location" for online businesses. */
+export function placeOf(b: { city: string | null; region: string | null }) {
+  return [b.city, b.region].filter(Boolean).join(", ") || "No location";
 }
 
 export async function loadBusiness(id: string): Promise<BusinessView | null> {
@@ -92,6 +94,7 @@ export async function loadBusiness(id: string): Promise<BusinessView | null> {
     trackingPaused: b.tracking_paused,
     nextScanAt: b.next_scan_at,
     siteFacts: b.site_facts,
+    isCheck: !!b.is_check,
   };
 }
 
@@ -101,7 +104,7 @@ export async function loadScan(scanId: string): Promise<ScanView | null> {
     db.from("scans").select("*").eq("id", scanId).maybeSingle(),
     db.from("answers").select("id, engine, question, question_no, status, text, mentioned, linked, rank, businesses, error").eq("scan_id", scanId).order("question_no").order("engine"),
     db.from("scan_competitors").select("name, domain, count, best_rank").eq("scan_id", scanId).order("count", { ascending: false }),
-    db.from("scan_sources").select("domain, top_url, title, count, kind, lists_you").eq("scan_id", scanId).order("count", { ascending: false }),
+    db.from("scan_sources").select("domain, top_url, title, count, kind, lists_you, how_to").eq("scan_id", scanId).order("count", { ascending: false }),
   ]);
   if (!s.data) return null;
   const rows = a.data ?? [];
@@ -140,7 +143,7 @@ export async function loadScan(scanId: string): Promise<ScanView | null> {
       error: r.error,
     })),
     competitors: (c.data ?? []).map((x) => ({ name: x.name, domain: x.domain, count: x.count, bestRank: x.best_rank })),
-    sources: (so.data ?? []).map((x) => ({ domain: x.domain, topUrl: x.top_url, title: x.title, count: x.count, kind: x.kind, listsYou: x.lists_you })),
+    sources: (so.data ?? []).map((x) => ({ domain: x.domain, topUrl: x.top_url, title: x.title, count: x.count, kind: x.kind, listsYou: x.lists_you, howTo: x.how_to ?? null })),
     createdAt: s.data.created_at,
     finishedAt: s.data.finished_at,
   };

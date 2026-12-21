@@ -14,6 +14,9 @@ export type FixPack = {
   listing_description: string;
   review_request: string;
   pitch_email: string;
+  /** Added later: older reports don't have these. */
+  community_reply?: string;
+  list_entry?: string;
 };
 
 const Written = z.object({
@@ -24,6 +27,8 @@ const Written = z.object({
   listing_description: z.string().describe("Directory listing description, 2-3 sentences"),
   review_request: z.string().describe("Short friendly SMS/email asking a happy customer for a Google review, with [REVIEW LINK]"),
   pitch_email: z.string().describe("Short email to a local 'best of' list author asking to be considered, with [AUTHOR NAME]"),
+  community_reply: z.string().describe("2-3 sentence reply for a Reddit/forum thread where people ask for recommendations: genuinely helpful, discloses that the writer is the owner, no hard sell"),
+  one_liner: z.string().describe("What the business does in under 15 words, no name, no hype"),
 });
 
 const SCHEMA_TYPES: Record<string, string> = {
@@ -50,24 +55,27 @@ export async function buildFixPack(biz: BusinessRow): Promise<FixPack> {
       "You write short, plain, factual marketing copy for a local business. " +
       "Use only the facts given. Put anything unknown (hours, prices, years) in [BRACKETS] for the owner to fill in. " +
       "No hype words, no emoji.",
-    input: JSON.stringify({ name: biz.name, type: label, city: where, country: biz.country, services: biz.services, website: biz.website }),
+    input: JSON.stringify({ name: biz.name, type: label, city: where || "none (online business: don't mention a location)", country: biz.country, services: biz.services, website: biz.website }),
     timeoutMs: 45_000,
   });
 
   const ld: Record<string, unknown> = {
     "@context": "https://schema.org",
-    "@type": SCHEMA_TYPES[biz.category] ?? "LocalBusiness",
+    "@type": SCHEMA_TYPES[biz.category] ?? (biz.city ? "LocalBusiness" : "Organization"),
     name: biz.name,
     url: biz.website ?? undefined,
     telephone: biz.phone ?? "[YOUR PHONE]",
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "[YOUR STREET ADDRESS]",
-      addressLocality: biz.city,
-      addressRegion: biz.region ?? undefined,
-      addressCountry: biz.country ?? undefined,
-    },
-    openingHours: ["[Mo-Fr 09:00-17:00]"],
+    // Online businesses (no city) get no street address or opening hours.
+    address: biz.city
+      ? {
+          "@type": "PostalAddress",
+          streetAddress: "[YOUR STREET ADDRESS]",
+          addressLocality: biz.city,
+          addressRegion: biz.region ?? undefined,
+          addressCountry: biz.country ?? undefined,
+        }
+      : undefined,
+    openingHours: biz.city ? ["[Mo-Fr 09:00-17:00]"] : undefined,
   };
   const faqLd = {
     "@context": "https://schema.org",
@@ -86,5 +94,7 @@ export async function buildFixPack(biz: BusinessRow): Promise<FixPack> {
     listing_description: written.listing_description,
     review_request: written.review_request,
     pitch_email: written.pitch_email,
+    community_reply: written.community_reply,
+    list_entry: `- [${biz.name}](${biz.website ?? origin}) - ${written.one_liner.replace(/\.$/, "")}.`,
   };
 }

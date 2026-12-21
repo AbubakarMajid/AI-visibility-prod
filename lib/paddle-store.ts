@@ -1,7 +1,7 @@
 import "server-only";
 import { getUserPlan } from "@/lib/entitlements";
 import type { WebhookStore } from "@/lib/paddle-webhook";
-import { createScan } from "@/lib/pipeline/create-scan";
+import { createScan, ScanInProgressError } from "@/lib/pipeline/create-scan";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -40,7 +40,7 @@ export function supabaseWebhookStore(): WebhookStore & { startedScans: string[] 
 
     async activate(userId, businessId) {
       // custom_data comes from the browser: only act on a business this user owns.
-      let q = db.from("businesses").select("id, category, city, region, country, services, owner_id").eq("owner_id", userId);
+      let q = db.from("businesses").select("id, category, city, region, country, services, domain, custom_questions, owner_id").eq("owner_id", userId).eq("is_check", false);
       q = businessId ? q.eq("id", businessId) : q.order("created_at", { ascending: false }).limit(1);
       const { data: biz } = await q.maybeSingle();
       if (!biz) return;
@@ -59,7 +59,11 @@ export function supabaseWebhookStore(): WebhookStore & { startedScans: string[] 
         .gte("created_at", new Date(Date.now() - 3600_000).toISOString())
         .limit(1);
       if ((recent.data ?? []).length > 0) return;
-      startedScans.push(await createScan(biz, "full"));
+      try {
+        startedScans.push(await createScan(biz, "full"));
+      } catch (e) {
+        if (!(e instanceof ScanInProgressError)) throw e; // the other event already started it
+      }
     },
 
     async applyPlanLimit(userId) {

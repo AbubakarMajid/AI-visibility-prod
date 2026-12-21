@@ -1,5 +1,5 @@
 import { apiError } from "@/lib/api";
-import { getUserPlan } from "@/lib/entitlements";
+import { getAccessPlan } from "@/lib/entitlements";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
@@ -9,7 +9,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/businesses/[id
   const user = await getUser();
   if (!user) return apiError(401, "signed_out", "Sign in first");
   const db = supabaseAdmin();
-  const plan = await getUserPlan(user.id);
+  const plan = await getAccessPlan(user);
   const { data: rows } = await db.from("businesses").select("id, tracking_paused").eq("owner_id", user.id).eq("tracked", true);
   const target = rows?.find((b) => b.id === id);
   if (!target) return apiError(404, "not_found", "Business not found");

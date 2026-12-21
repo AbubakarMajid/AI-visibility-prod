@@ -34,11 +34,14 @@ function countries(): Map<string, string> {
   return m;
 }
 
-/** "South Austin, TX" -> {city: "South Austin", region: "TX", country: "US"}. */
-export function parseLocation(input: string): ParsedLocation {
-  const parts = input.split(",").map((p) => p.trim()).filter(Boolean);
+/**
+ * "South Austin, TX" -> {city: "South Austin", region: "TX", country: "US"}.
+ * An empty input means no location: city "" (online businesses).
+ */
+export function parseLocation(input: string | null | undefined): ParsedLocation {
+  const parts = (input ?? "").split(",").map((p) => p.trim()).filter(Boolean);
   const display = parts.join(", ");
-  const city = parts[0] ?? input.trim();
+  const city = parts[0] ?? "";
   let region: string | null = null;
   let country: string | null = null;
 
@@ -56,6 +59,11 @@ export function parseLocation(input: string): ParsedLocation {
     }
   }
   return { city, region, country, display };
+}
+
+/** True when the business has a location to ask about. */
+export function hasPlace(b: { city: string | null | undefined }): boolean {
+  return !!b.city && b.city.trim().length > 0;
 }
 
 /** Key for question_sets: same city typed slightly differently shares one set. */

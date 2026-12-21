@@ -70,9 +70,12 @@ export async function auditSite(opts: {
   const title = facts?.title ?? "";
   const goodTitle = title.length >= 10 && title.length <= 70;
   checks.push({ key: "title", status: goodTitle ? "pass" : "check", label: goodTitle ? "Good page title" : "Page title needs work", detail: title ? `“${title.slice(0, 80)}”` : "No title found." });
-  const cityWord = opts.city.split(",")[0].trim().toLowerCase();
-  const mentionsCity = !!facts && `${facts.title} ${facts.description} ${facts.text}`.toLowerCase().includes(cityWord);
-  checks.push({ key: "city", status: mentionsCity ? "pass" : "fail", label: mentionsCity ? `Mentions ${opts.city.split(",")[0]}` : `Doesn't mention ${opts.city.split(",")[0]}`, detail: "" });
+  const cityWord = (opts.city ?? "").split(",")[0].trim();
+  if (cityWord) {
+    // Only for businesses with a location; online businesses skip this check.
+    const mentionsCity = !!facts && `${facts.title} ${facts.description} ${facts.text}`.toLowerCase().includes(cityWord.toLowerCase());
+    checks.push({ key: "city", status: mentionsCity ? "pass" : "fail", label: mentionsCity ? `Mentions ${cityWord}` : `Doesn't mention ${cityWord}`, detail: "" });
+  }
   const servicesShown = !!facts && opts.services.some((s) => facts.text.toLowerCase().includes(s.toLowerCase().split(" ")[0]));
   checks.push({ key: "services", status: servicesShown ? "pass" : "check", label: servicesShown ? "Clear services" : "Services hard to find", detail: "" });
   const fast = !!page && loadMs < 3000;

@@ -3,13 +3,14 @@ import { apiError, ensureAnonToken, parseBody } from "@/lib/api";
 import { CATEGORY_KEYS } from "@/lib/pipeline/categories";
 import { startFreeScan } from "@/lib/pipeline/start-free-scan";
 import { clientIp } from "@/lib/rate-limit";
+import { isAdmin } from "@/lib/env";
 import { getUser } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
 
 const Body = z.object({
   website: z.string().trim().max(300).nullable().optional(),
-  city: z.string().trim().min(2).max(120),
+  city: z.string().trim().max(120).nullable().optional(), // blank = no location
   manual: z.object({ name: z.string().trim().min(2).max(120), category: z.enum(CATEGORY_KEYS) }).nullable().optional(),
 });
 
@@ -20,8 +21,8 @@ export async function POST(req: Request) {
   const [anonToken, user] = await Promise.all([ensureAnonToken(), getUser()]);
   try {
     const r = await startFreeScan(
-      { website: body.data.website || null, city: body.data.city, manual: body.data.manual ?? null },
-      { ip: clientIp(req.headers), anonToken, userId: user?.id ?? null },
+      { website: body.data.website || null, city: body.data.city || null, manual: body.data.manual ?? null },
+      { ip: clientIp(req.headers), anonToken, userId: user?.id ?? null, admin: isAdmin(user?.email) },
     );
     if (!r.ok) return apiError(r.status, r.code, r.message);
     return Response.json({ scanId: r.scanId, cached: r.cached, business: r.business });

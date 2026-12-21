@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { alertReasons, diffScans, type DiffInput } from "@/lib/pipeline/diff";
-import { buildTasks } from "@/lib/pipeline/tasks";
+import { buildTasks, sourceTask } from "@/lib/pipeline/tasks";
 import type { SiteCheck } from "@/lib/pipeline/site-rules";
 
 const texts = { listing_description: "L", robots_txt: "R", json_ld: "J", faqs: [{ q: "Q", a: "A" }], llms_txt: "T", review_request: "RR", pitch_email: "P" };
@@ -59,5 +59,28 @@ describe("diffScans", () => {
   });
   it("does not alert on a small drop", () => {
     expect(alertReasons(diffScans({ ...prev, score: 16 }, prev)).scoreDrop).toBe(false);
+  });
+});
+
+describe("sourceTask", () => {
+  const texts = { listing_description: "LIST", robots_txt: "", json_ld: "", faqs: [], llms_txt: "", review_request: "", pitch_email: "PITCH", community_reply: "REPLY", list_entry: "- [X](https://x.com) - y." };
+  const src = (o: Partial<Parameters<typeof sourceTask>[0]>) => ({ domain: "yelp.com", top_url: "https://yelp.com/a", title: null, count: 3, kind: "directory", lists_you: false, how_to: null, ...o });
+
+  it("never suggests platforms, competitors' sites, social or unknown pages", () => {
+    for (const kind of ["other", "competitor", "social", "site"]) expect(sourceTask(src({ kind }), texts, 20)).toBeNull();
+    expect(sourceTask(src({ domain: "sites.google.com", kind: "directory" }), texts, 20)).toBeNull();
+    expect(sourceTask(src({ domain: "google.com", kind: "directory" }), texts, 20)).toBeNull();
+  });
+  it("skips pages that already list you", () => {
+    expect(sourceTask(src({ lists_you: true }), texts, 20)).toBeNull();
+  });
+  it("writes the right action per kind", () => {
+    expect(sourceTask(src({}), texts, 20)).toMatchObject({ title: "Get listed on yelp.com", copy: "LIST" });
+    expect(sourceTask(src({ domain: "austin.eater.com", kind: "blog", title: "Best BBQ in Austin" }), texts, 20)).toMatchObject({ action: "pitch", copy: "PITCH", href: "https://yelp.com/a" });
+    expect(sourceTask(src({ domain: "reddit.com", kind: "community", top_url: "https://reddit.com/r/Austin/x" }), texts, 20)).toMatchObject({ title: "Join the Reddit thread AI quotes", copy: "REPLY" });
+    expect(sourceTask(src({ domain: "github.com", kind: "community", title: "awesome-ai-tools", top_url: "https://github.com/a/awesome" }), texts, 20)).toMatchObject({ copy: texts.list_entry });
+  });
+  it("uses the page's own how-to when there is one", () => {
+    expect(sourceTask(src({ how_to: "Claim your free profile" }), texts, 20)?.detail).toContain("Claim your free profile.");
   });
 });

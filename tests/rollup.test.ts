@@ -36,9 +36,32 @@ describe("rollupSources", () => {
   });
   it("classifies source kinds", () => {
     expect(sourceKind("healthgrades.com")).toBe("directory");
-    expect(sourceKind("reddit.com")).toBe("social");
+    expect(sourceKind("reddit.com")).toBe("community");
+    expect(sourceKind("github.com")).toBe("community");
+    expect(sourceKind("instagram.com")).toBe("social");
     expect(sourceKind("austin.culturemap.com")).toBe("blog");
     expect(sourceKind("smiledental.com")).toBe("site");
+    expect(sourceKind("g2.com")).toBe("directory");
+  });
+  it("only treats Google Maps / Business Profile as a Google listing", () => {
+    expect(sourceKind("google.com")).toBe("directory");
+    expect(sourceKind("maps.google.com")).toBe("directory");
+    for (const d of ["sites.google.com", "workspace.google.com", "chromewebstore.google.com", "play.google.com", "cloud.google.com", "support.google.com", "artsandculture.google.com"]) {
+      expect(sourceKind(d)).toBe("other");
+    }
+  });
+  it("marks platforms, institutions and competitors' own sites as not listings", () => {
+    expect(sourceKind("static1.squarespace.com")).toBe("other");
+    expect(sourceKind("en.wikipedia.org")).toBe("other");
+    expect(sourceKind("drexel.edu")).toBe("other");
+    expect(sourceKind("help-lb.openai.com")).toBe("other");
+    expect(sourceKind("uchicago.service-now.com")).toBe("other");
+    expect(sourceKind("labarbecue.com", ["labarbecue.com"])).toBe("competitor");
+    expect(sourceKind("www.labarbecue.com", ["labarbecue.com"])).toBe("competitor");
+    // a named "competitor" on a known platform stays that platform
+    expect(sourceKind("clutch.co", ["clutch.co"])).toBe("directory");
+    expect(sourceKind("cloud.google.com", ["google.com"])).toBe("other");
+    expect(sourceKind("staging.clutch.co")).toBe("other");
   });
 });
 

@@ -1,8 +1,7 @@
 import "server-only";
 import { activeEngines } from "@/lib/engines";
 import { env } from "@/lib/env";
-import { getUserPlan } from "@/lib/entitlements";
-import { AGENCY_PROSPECTS_PER_MONTH, FREE_SCANS_PER_IP_PER_DAY, bumpCounter, getCounter, keys } from "@/lib/rate-limit";
+import { FREE_SCANS_PER_IP_PER_DAY, bumpCounter, getCounter, keys } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Category } from "./categories";
 import { createScan } from "./create-scan";
@@ -13,17 +12,17 @@ import { normalizeWebsite, resolveBusiness, SiteUnavailableError } from "./resol
 
 export type StartInput = {
   website: string | null;
-  city: string;
+  city: string | null; // empty = no location
   manual: { name: string; category: Category } | null;
 };
 
 export type StartResult =
   | { ok: true; scanId: string; cached: boolean; business: { id: string; name: string; category: string; city: string; domain: string | null } }
-  | { ok: false; status: number; code: "rate_limited" | "busy" | "no_website" | "prospect_limit" | "bad_input"; message: string };
+  | { ok: false; status: number; code: "rate_limited" | "busy" | "no_website" | "bad_input"; message: string };
 
 const DAY_MS = 24 * 3600 * 1000;
 
-export async function startFreeScan(input: StartInput, who: { ip: string; anonToken: string; userId: string | null }): Promise<StartResult> {
+export async function startFreeScan(input: StartInput, who: { ip: string; anonToken: string; userId: string | null; admin?: boolean }): Promise<StartResult> {
   const db = supabaseAdmin();
   const loc = parseLocation(input.city);
   const domain = input.website ? normalizeDomain(input.website) : null;
@@ -39,14 +38,10 @@ export async function startFreeScan(input: StartInput, who: { ip: string; anonTo
     }
   }
 
-  // Limits: Agency users spend prospect checks; everyone else 3 per IP per day.
-  const plan = who.userId ? await getUserPlan(who.userId) : null;
-  const isAgency = plan?.plan === "agency";
-  if (isAgency) {
-    if ((await getCounter(keys.prospects(who.userId!))) >= AGENCY_PROSPECTS_PER_MONTH) {
-      return { ok: false, status: 429, code: "prospect_limit", message: "You've used all 25 prospect checks this month." };
-    }
-  } else if ((await getCounter(keys.ip(who.ip))) >= FREE_SCANS_PER_IP_PER_DAY) {
+  // 3 free checks per IP per day. Paid plans run extra full checks from the Checker page.
+  // Admins skip the per-IP limit; so does local dev, where every visitor is ::1.
+  const ipLimited = !who.admin && process.env.NODE_ENV === "production";
+  if (ipLimited && (await getCounter(keys.ip(who.ip))) >= FREE_SCANS_PER_IP_PER_DAY) {
     return { ok: false, status: 429, code: "rate_limited", message: "You've run 3 free checks today. Try again tomorrow." };
   }
   if ((await getCounter(keys.spend())) + FREE_QUESTIONS * activeEngines().length > env("MAX_ENGINE_CALLS_PER_DAY")) {
@@ -77,8 +72,8 @@ export async function startFreeScan(input: StartInput, who: { ip: string; anonTo
     .single();
   if (ins.error) throw ins.error;
 
-  const scanId = await createScan(ins.data, "free", loc.display);
-  await bumpCounter(isAgency ? keys.prospects(who.userId!) : keys.ip(who.ip));
+  const scanId = await createScan(ins.data, "free", loc.display, { review: true });
+  await bumpCounter(keys.ip(who.ip));
 
   return { ok: true, scanId, cached: false, business: { id: ins.data.id, name: ins.data.name, category: ins.data.category, city: ins.data.city, domain: ins.data.domain } };
 }
@@ -90,7 +85,7 @@ async function findRecentScan(domain: string, city: string) {
     .from("businesses")
     .select("id, owner_id, anon_token, city, scans!inner(id, kind, status, created_at)")
     .eq("domain", domain)
-    .ilike("city", city)
+    .ilike("city", city.replace(/[%_\\]/g, (c) => `\\${c}`))
     .eq("scans.kind", "free")
     .in("scans.status", ["done", "partial"])
     .gte("scans.created_at", since)

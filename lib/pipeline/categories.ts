@@ -41,3 +41,14 @@ export function pluralLabel(label: string): string {
   if (/[^aeiou]y$/.test(label)) return `${label.slice(0, -1)}ies`;
   return `${label}s`;
 }
+
+/**
+ * "Dentist · Austin, TX", "Online business", "Austin, TX". The catch-all
+ * category and a missing location say nothing, so they're left out.
+ */
+export function businessMeta(b: { category: string; city: string | null; region?: string | null }): string {
+  const place = [b.city, b.region].filter((x) => x && x.trim()).join(", ");
+  const kind = b.category !== "other" ? categoryLabel(b.category) : place ? null : "online business";
+  const parts = [kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : null, place || null].filter(Boolean);
+  return parts.join(" · ");
+}

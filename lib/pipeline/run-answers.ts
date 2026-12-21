@@ -38,6 +38,7 @@ type AnswerRow = {
 
 export type StepResult = {
   status: string;
+  approved: boolean; // false = waiting for the user to review the questions
   total: number;
   completed: number;
   perEngine: Record<Engine, { done: number; total: number; named: number }>;
@@ -56,9 +57,10 @@ export async function runPendingAnswers(scanId: string, budgetMs: number, hardLi
   const db = supabaseAdmin();
   const t0 = Date.now();
 
-  const scan = await db.from("scans").select("id, status, kind, business_id, started_at").eq("id", scanId).single();
+  const scan = await db.from("scans").select("id, status, kind, business_id, started_at, approved_at").eq("id", scanId).single();
   if (scan.error) throw scan.error;
   if (["done", "partial", "failed"].includes(scan.data.status)) return progress(scanId);
+  if (!scan.data.approved_at) return progress(scanId); // questions not reviewed yet: no engine calls
 
   const biz = await db.from("businesses").select("*").eq("id", scan.data.business_id).single<BusinessRow>();
   if (biz.error) throw biz.error;
@@ -166,7 +168,8 @@ async function maybeFinalize(scanId: string, biz: BusinessRow) {
   const self = { name: biz.name, aliases: biz.aliases, domain: biz.domain };
 
   const competitors = rollupCompetitors(done, self);
-  const sources = rollupSources(done, biz.domain).filter((r) => !r.is_self);
+  const competitorDomains = competitors.map((c) => c.domain).filter((d): d is string => !!d);
+  const sources = rollupSources(done, biz.domain, competitorDomains).filter((r) => !r.is_self);
 
   await db.from("scan_competitors").delete().eq("scan_id", scanId);
   await db.from("scan_sources").delete().eq("scan_id", scanId);
@@ -205,7 +208,7 @@ async function maybeFinalize(scanId: string, biz: BusinessRow) {
 export async function progress(scanId: string): Promise<StepResult> {
   const db = supabaseAdmin();
   const [scan, rows] = await Promise.all([
-    db.from("scans").select("status, total").eq("id", scanId).single(),
+    db.from("scans").select("status, total, approved_at").eq("id", scanId).single(),
     db.from("answers").select("engine, question, question_no, status, text, mentioned, linked, rank, businesses, finished_at").eq("scan_id", scanId).order("question_no"),
   ]);
   const answers = rows.data ?? [];
@@ -232,6 +235,7 @@ export async function progress(scanId: string): Promise<StepResult> {
     .sort((x, y) => String(y.finished_at).localeCompare(String(x.finished_at)))[0];
   return {
     status: scan.data?.status ?? "failed",
+    approved: !!scan.data?.approved_at,
     total: scan.data?.total ?? answers.length,
     completed,
     perEngine,

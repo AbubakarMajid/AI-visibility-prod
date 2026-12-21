@@ -3,7 +3,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FixPack } from "@/lib/pipeline/fix-pack";
 import type { Task } from "@/lib/pipeline/tasks";
+import type { StepResult } from "@/lib/pipeline/run-answers";
 import { CopyButton } from "./copy-button";
+import { LiveAnswers } from "./scan-runner";
 
 /** Weekly tasks with ticks saved to task_progress. */
 export function TaskList({ businessId, tasks, done: initialDone, readOnly = false }: { businessId: string; tasks: Task[]; done: string[]; readOnly?: boolean }) {
@@ -98,9 +100,9 @@ export function FixPackTabs({ pack }: { pack: FixPack }) {
 }
 
 /** Drives an in-flight full scan from the report page, then refreshes into the report. */
-export function ReportScanning({ scanId, total: initialTotal }: { scanId: string; total: number }) {
+export function ReportScanning({ scanId, total: initialTotal, name, aliases = [] }: { scanId: string; total: number; name?: string; aliases?: string[] }) {
   const router = useRouter();
-  const [p, setP] = useState({ completed: 0, total: initialTotal, namedSoFar: 0 });
+  const [p, setP] = useState<{ completed: number; total: number; namedSoFar: number } | StepResult>({ completed: 0, total: initialTotal, namedSoFar: 0 });
   useEffect(() => {
     let stop = false;
     let last = -1;
@@ -120,8 +122,18 @@ export function ReportScanning({ scanId, total: initialTotal }: { scanId: string
         } else await new Promise((r) => setTimeout(r, 3000));
       }
     })();
+    // Live progress between batches (each POST can take ~25 s).
+    const read = async () => {
+      const res = await fetch(`/api/scans/${scanId}/step`, { cache: "no-store" }).catch(() => null);
+      if (!res?.ok || stop) return;
+      const next = await res.json();
+      setP((prev) => (next.completed >= prev.completed ? next : prev));
+    };
+    read(); // show reused answers at once instead of "0 of 10"
+    const poll = setInterval(read, 1500);
     return () => {
       stop = true;
+      clearInterval(poll);
     };
   }, [scanId, router]);
   const pct = p.total ? Math.round((100 * p.completed) / p.total) : 0;
@@ -134,6 +146,7 @@ export function ReportScanning({ scanId, total: initialTotal }: { scanId: string
         <span className="text-sm"><strong>{p.completed} of {p.total}</strong> answers · named you in {p.namedSoFar}</span>
       </div>
       {p.completed >= p.total && p.total > 0 && <p className="m-0 text-sm text-muted">All answers in. Building your fix pack and checking your website…</p>}
+      {name && "answers" in p && <LiveAnswers p={p} you={[name, ...aliases]} name={name} doneLabel="All answers in. Writing your report…" />}
     </div>
   );
 }

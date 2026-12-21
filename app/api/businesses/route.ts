@@ -1,17 +1,15 @@
 import { z } from "zod";
-import { after } from "next/server";
 import { apiError, parseBody } from "@/lib/api";
-import { getUserPlan } from "@/lib/entitlements";
+import { getAccessPlan } from "@/lib/entitlements";
 import { createScan } from "@/lib/pipeline/create-scan";
 import { parseLocation } from "@/lib/pipeline/location";
 import { resolveBusiness, SiteUnavailableError } from "@/lib/pipeline/resolve-business";
-import { runPendingAnswers } from "@/lib/pipeline/run-answers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
 
-const Body = z.object({ website: z.string().trim().min(3).max(300), city: z.string().trim().min(2).max(120) });
+const Body = z.object({ website: z.string().trim().min(3).max(300), city: z.string().trim().max(120).nullable().optional() });
 
 /** Add a tracked business from the empty state and start its full scan. */
 export async function POST(req: Request) {
@@ -21,8 +19,8 @@ export async function POST(req: Request) {
   if (!body.ok) return body.res;
 
   const db = supabaseAdmin();
-  const plan = await getUserPlan(user.id);
-  const { count } = await db.from("businesses").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("tracked", true);
+  const plan = await getAccessPlan(user);
+  const { count } = await db.from("businesses").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("tracked", true).eq("is_check", false);
   if ((count ?? 0) >= plan.businessLimit) {
     return apiError(403, "plan_limit", plan.plan === "free" ? "Tracking needs a paid plan." : `Your plan tracks ${plan.businessLimit} business${plan.businessLimit > 1 ? "es" : ""}.`);
   }
@@ -42,10 +40,9 @@ export async function POST(req: Request) {
       website: r.website, domain: r.domain, site_facts: r.facts, city: loc.city, region: loc.region, country: loc.country,
       tracked: true, next_scan_at: new Date(Date.now() + 7 * 864e5).toISOString(),
     })
-    .select("id, category, city, region, country, services")
+    .select("id, category, city, region, country, services, domain, custom_questions")
     .single();
   if (ins.error) return apiError(500, "insert_failed", ins.error.message);
-  const scanId = await createScan(ins.data, "full", loc.display);
-  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch(() => {}));
+  const scanId = await createScan(ins.data, "full", loc.display, { review: true });
   return Response.json({ businessId: ins.data.id, scanId });
 }

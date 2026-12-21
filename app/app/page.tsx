@@ -2,18 +2,19 @@ import Link from "next/link";
 import { AddBusinessForm, AddBusinessToggle, KeepButton } from "@/components/businesses-client";
 import { ScoreChart, Sparkline } from "@/components/score-chart";
 import { ConfirmingPayment } from "@/components/unlock-modal";
-import { getUserPlan } from "@/lib/entitlements";
-import { categoryLabel } from "@/lib/pipeline/categories";
+import { getAccessPlan } from "@/lib/entitlements";
+import { businessMeta } from "@/lib/pipeline/categories";
+import { FULL_QUESTIONS } from "@/lib/pipeline/questions";
 import type { Changes } from "@/lib/pipeline/diff";
-import { AGENCY_PROSPECTS_PER_MONTH, getCounter, keys } from "@/lib/rate-limit";
+import { isAdmin } from "@/lib/env";
+import { CHECKS_PER_MONTH, getCounter, keys } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
-import { placeOf } from "@/lib/views";
 
 export const metadata = { title: "My businesses · AI Visibility Report" };
 
-type Row = { id: string; name: string; category: string; city: string; region: string | null; tracked: boolean; tracking_paused: boolean; next_scan_at: string | null; created_at: string };
-type ScanRow = { id: string; business_id: string; kind: string; status: string; score: number | null; created_at: string };
+type Row = { id: string; name: string; category: string; city: string; region: string | null; tracked: boolean; tracking_paused: boolean; next_scan_at: string | null; created_at: string; custom_questions: unknown };
+type ScanRow = { id: string; business_id: string; kind: string; status: string; score: number | null; created_at: string; questions_hash: string | null };
 
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "–");
 const short = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -22,13 +23,14 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   const sp = await searchParams;
   const user = (await getUser())!;
   const db = supabaseAdmin();
-  const plan = await getUserPlan(user.id);
-  const { data: bizRows } = await db.from("businesses").select("id, name, category, city, region, tracked, tracking_paused, next_scan_at, created_at").eq("owner_id", user.id).order("created_at");
+  const plan = await getAccessPlan(user);
+  // One-off Checker reports live on /app/check, not here.
+  const { data: bizRows } = await db.from("businesses").select("id, name, category, city, region, tracked, tracking_paused, next_scan_at, created_at, custom_questions").eq("owner_id", user.id).eq("is_check", false).order("created_at");
   const all = (bizRows ?? []) as Row[];
   const ids = all.map((b) => b.id);
 
   const { data: scanRows } = ids.length
-    ? await db.from("scans").select("id, business_id, kind, status, score, created_at").in("business_id", ids).order("created_at")
+    ? await db.from("scans").select("id, business_id, kind, status, score, created_at, questions_hash").in("business_id", ids).order("created_at")
     : { data: [] };
   const scans = (scanRows ?? []) as ScanRow[];
   const fullDone = (bid: string) => scans.filter((s) => s.business_id === bid && s.kind === "full" && ["done", "partial"].includes(s.status)).slice(-8);
@@ -44,7 +46,9 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   const { data: reports } = latestIds.length ? await db.from("reports").select("scan_id, changes, tasks").in("scan_id", latestIds) : { data: [] };
   const reportFor = (bid: string) => reports?.find((r) => r.scan_id === fullDone(bid).at(-1)?.id);
 
-  const prospectsUsed = plan.plan === "agency" ? await getCounter(keys.prospects(user.id)) : 0;
+  const checksLimit = CHECKS_PER_MONTH[plan.plan];
+  const checksUsed = checksLimit > 0 ? await getCounter(keys.checks(user.id)) : 0;
+  const admin = isAdmin(user.email);
 
   // Chart: the first tracked business with history.
   const featured = tracked.find((b) => fullDone(b.id).length > 0) ?? null;
@@ -55,6 +59,11 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
     markers = (tp ?? [])
       .filter((t) => t.task_key.startsWith("source:"))
       .map((t) => ({ at: t.done_at, label: `Listed on ${t.task_key.slice(7)}` }));
+    // Mark the scan where the questions changed, so a jump isn't read as progress.
+    const hist = fullDone(featured.id);
+    hist.forEach((s, i) => {
+      if (i > 0 && s.questions_hash && hist[i - 1].questions_hash && s.questions_hash !== hist[i - 1].questions_hash) markers.push({ at: s.created_at, label: "Questions changed" });
+    });
     const tasks = (reportFor(featured.id)?.tasks ?? []) as { key: string }[];
     const doneKeys = new Set((tp ?? []).map((t) => t.task_key));
     featuredTasksLeft = { left: tasks.filter((t) => !doneKeys.has(t.key)).length, total: tasks.length };
@@ -76,7 +85,7 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
           <h1 className="m-0 text-[36px] font-semibold tracking-[-.04em] sm:text-[44px]">My businesses</h1>
           <p className="mt-2 text-sm text-muted">
             {plan.plan === "free" ? "Free plan · checks aren’t tracked weekly" : `${activeCount} of ${plan.businessLimit} tracked · re-scanned every week · email alerts for score drops and new competitors`}
-            {plan.plan === "agency" && <> · Prospect checks: <strong className="text-ink">{Math.max(0, AGENCY_PROSPECTS_PER_MONTH - prospectsUsed)} of {AGENCY_PROSPECTS_PER_MONTH}</strong> left this month · <Link href="/">Run one →</Link></>}
+            {(checksLimit > 0 || admin) && <> · Extra checks: <strong className="text-ink">{admin ? "unlimited" : `${Math.max(0, checksLimit - checksUsed)} of ${checksLimit}`}</strong> left this month · <Link href="/app/check">Checker →</Link></>}
           </p>
         </div>
         {canAdd && <AddBusinessToggle />}
@@ -94,7 +103,7 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
           </p>
           {paused.map((b) => (
             <div key={b.id} className="flex items-center justify-between gap-3 border-t border-rule py-3">
-              <span><strong>{b.name}</strong> <span className="text-sm text-muted">· {placeOf(b)}</span></span>
+              <span><strong>{b.name}</strong> <span className="text-sm text-muted">· {businessMeta(b)}</span></span>
               <KeepButton businessId={b.id} />
             </div>
           ))}
@@ -116,12 +125,17 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
                 const running = scans.some((s) => s.business_id === b.id && s.kind === "full" && ["queued", "running"].includes(s.status));
                 return (
                   <tr key={b.id} className="border-t border-rule">
-                    <td className="px-5 py-4"><strong className="block">{b.name}</strong><span className="text-[13px] text-muted">{cap(categoryLabel(b.category))} · {placeOf(b)}</span></td>
+                    <td className="px-5 py-4"><strong className="block">{b.name}</strong><span className="text-[13px] text-muted">{businessMeta(b)}</span></td>
                     <td className="px-5 py-4 text-[26px] font-semibold tracking-[-.03em]">{hist.at(-1)?.score ?? "–"}</td>
                     <td className="px-5 py-4"><Sparkline values={hist.map((s) => s.score ?? 0)} />{hist.length < 3 && hist[0] && <span className="block text-[11px] text-muted">Tracking since {short(hist[0].created_at)}</span>}</td>
                     <td className="px-5 py-4"><ChangeCell ch={ch} running={running} /></td>
                     <td className="mono px-5 py-4 text-[13px]">{!b.tracked ? "Stopped" : b.tracking_paused ? "Paused" : day(b.next_scan_at)}</td>
-                    <td className="px-5 py-4 text-right"><Link href={`/app/b/${b.id}`} className="whitespace-nowrap font-medium no-underline">Open report →</Link></td>
+                    <td className="px-5 py-4 text-right">
+                      <span className="flex flex-col items-end gap-1">
+                        <Link href={`/app/b/${b.id}`} className="whitespace-nowrap font-medium no-underline">Open report →</Link>
+                        <Link href={`/app/b/${b.id}/questions`} className="whitespace-nowrap text-[13px] text-muted no-underline hover:text-ink">Questions ({Array.isArray(b.custom_questions) ? b.custom_questions.length : FULL_QUESTIONS})</Link>
+                      </span>
+                    </td>
                   </tr>
                 );
               })}
@@ -168,7 +182,7 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
             const s = scans.filter((x) => x.business_id === b.id && x.kind === "free").at(-1);
             return (
               <div key={b.id} className="flex items-center justify-between gap-3 border-t border-rule py-3 text-[15px]">
-                <span><strong>{b.name}</strong> <span className="text-sm text-muted">· {placeOf(b)} · score {s?.score ?? "–"}</span></span>
+                <span><strong>{b.name}</strong> <span className="text-sm text-muted">· {businessMeta(b)} · score {s?.score ?? "–"}</span></span>
                 {s && <Link href={`/r/${s.id}`} className="no-underline">Open →</Link>}
               </div>
             );
@@ -222,4 +236,3 @@ function Item({ children }: { children: React.ReactNode }) {
   return <div className="border-b border-rule px-4 py-3.5 text-[14px] leading-snug last:border-0">{children}</div>;
 }
 const eng = (e: string) => (e === "chatgpt" ? "ChatGPT" : "Gemini");
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

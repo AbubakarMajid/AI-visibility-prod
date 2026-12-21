@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OneOffButton, TrackButton } from "@/components/businesses-client";
 import { FullReport } from "@/components/full-report";
 import { AdminRescan, ReportScanning } from "@/components/report-client";
 import { ScoreTile } from "@/components/report-parts";
 import { ConfirmingPayment, UnlockButton } from "@/components/unlock-modal";
-import { getUserPlan } from "@/lib/entitlements";
+import { QuestionReview } from "@/components/question-review";
+import { ENGINE_LABEL, type Engine } from "@/lib/engines/types";
+import { getAccessPlan } from "@/lib/entitlements";
 import { isAdmin } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
@@ -22,19 +25,22 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   if (!biz || biz.ownerId !== user.id) notFound();
 
   const [plan, scans, freeScore, progress, lastFree] = await Promise.all([
-    getUserPlan(user.id),
+    getAccessPlan(user),
     latestFullScans(businessId),
     latestFreeScore(businessId),
     supabaseAdmin().from("task_progress").select("task_key").eq("business_id", businessId),
     supabaseAdmin().from("scans").select("id").eq("business_id", businessId).eq("kind", "free").order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const paid = plan.plan !== "free";
   const admin = isAdmin(user.email);
+  const paid = plan.plan !== "free"; // admins count as Agency (getAccessPlan)
 
   const back = (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link href="/app" className="text-sm text-muted no-underline hover:text-ink">← My businesses</Link>
-      {admin && paid && <AdminRescan businessId={businessId} />}
+      <Link href={biz.isCheck ? "/app/check" : "/app"} className="text-sm text-muted no-underline hover:text-ink">← {biz.isCheck ? "Checker" : "My businesses"}</Link>
+      <span className="flex flex-wrap items-center gap-3">
+        <Link href={`/app/b/${businessId}/questions`} className="btn btn-sm">{biz.isCheck ? "View questions" : "View & edit questions"}</Link>
+        {admin && paid && <AdminRescan businessId={businessId} />}
+      </span>
     </div>
   );
   const wrap = (body: React.ReactNode) => <main className="mx-auto flex max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-8 sm:px-8">{back}{body}</main>;
@@ -73,11 +79,23 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   // Paid, first full scan still running.
   if (!scans.finished) {
     if (scans.inFlight) {
-      const s = await supabaseAdmin().from("scans").select("total").eq("id", scans.inFlight.id).single();
+      const s = await supabaseAdmin().from("scans").select("total, approved_at").eq("id", scans.inFlight.id).single();
+      if (s.data && !s.data.approved_at) {
+        // New check or business: let the owner read and reword the questions before anything is asked.
+        const { data: rows } = await supabaseAdmin().from("answers").select("question_no, question, engine").eq("scan_id", scans.inFlight.id).order("question_no");
+        const questions = [...new Map((rows ?? []).map((r) => [r.question_no, r.question as string])).values()];
+        const engines = [...new Set((rows ?? []).map((r) => r.engine as Engine))].map((e) => ENGINE_LABEL[e]).join(" and ");
+        return wrap(
+          <>
+            {biz.isCheck ? <OneOff /> : <Unlocked next={fmtDay(biz.nextScanAt)} />}
+            <QuestionReview scanId={scans.inFlight.id} questions={questions} engines={engines || "AI assistants"} />
+          </>,
+        );
+      }
       return wrap(
         <>
-          <Unlocked next={fmtDay(biz.nextScanAt)} />
-          <ReportScanning scanId={scans.inFlight.id} total={s.data?.total ?? 20} />
+          {biz.isCheck ? <OneOff /> : <Unlocked next={fmtDay(biz.nextScanAt)} />}
+          <ReportScanning scanId={scans.inFlight.id} total={s.data?.total ?? 20} name={biz.name} aliases={biz.aliases} />
         </>,
       );
     }
@@ -85,9 +103,15 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       <div className="card p-6 sm:p-8">
         <h1 className="m-0 text-[26px] font-semibold tracking-[-.03em]">{biz.name} isn’t tracked yet</h1>
         <p className="mt-2 text-[15px] text-muted">
-          {biz.tracked ? "Your first full check is queued and will start shortly." : `Your ${plan.plan === "agency" ? "Agency" : "Pro"} plan’s tracking slots may be in use. Choose which business to track in My businesses.`}
+          {biz.tracked
+            ? "Your first full check is queued and will start shortly."
+            : "Track it for the full report now and a fresh scan every week (uses a business slot), or get the full report once without tracking."}
         </p>
-        <Link href="/app" className="btn mt-4">My businesses</Link>
+        <div className="mt-4 flex flex-wrap items-start gap-3">
+          {!biz.tracked && !biz.isCheck && <TrackButton businessId={biz.id} />}
+          {!biz.tracked && !biz.isCheck && <OneOffButton businessId={biz.id} note={plan.admin ? "Admin: unlimited" : "Uses 1 Checker report"} />}
+          <Link href="/app" className="btn">My businesses</Link>
+        </div>
       </div>,
     );
   }
@@ -104,7 +128,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       doneTasks={(progress.data ?? []).map((t) => t.task_key)}
       banner={
         <>
-          {biz.trackingPaused ? (
+          {biz.isCheck ? (
+            <OneOff />
+          ) : biz.trackingPaused ? (
             <div className="rounded-[18px] border-2 border-ink bg-white px-4 py-3 text-[15px]">
               <strong>Weekly scans are paused.</strong> Your plan tracks fewer businesses than you have. <Link href="/app">Choose which to keep →</Link>
             </div>
@@ -124,6 +150,15 @@ function Unlocked({ next }: { next: string | null }) {
       <span aria-hidden className="flex h-4 w-4 items-center justify-center rounded-full bg-blue text-[10px] text-white">✓</span>
       <strong>Your full report is unlocked.</strong>
       {next && <span className="text-[#3A3F4B]">Next re-check: {next}.</span>}
+    </div>
+  );
+}
+
+function OneOff() {
+  return (
+    <div className="flex items-center justify-center gap-2 self-end rounded-full bg-tint px-4 py-2 text-[14px] text-blue">
+      <strong>One-off check.</strong>
+      <span className="text-[#3A3F4B]">Not re-scanned weekly. <Link href="/app/check">Checker →</Link></span>
     </div>
   );
 }

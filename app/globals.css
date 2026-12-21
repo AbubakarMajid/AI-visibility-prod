@@ -62,9 +62,36 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes marquee { to { transform: translateX(-50%); } }
+/* Landing hero (from design/screens/Landing.dc.html) */
+.grid-bg { background-image: radial-gradient(#CDD3DF 1px, transparent 1px); background-size: 26px 26px; -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 20%, transparent 80%); mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 20%, transparent 80%); animation: drift 60s linear infinite; }
+.floater { position: absolute; pointer-events: none; background: #fff; border: 1px solid #EDEFF3; border-radius: 16px; box-shadow: 0 12px 32px rgba(11,13,18,.06); animation: float 16s ease-in-out infinite; text-align: left; }
+@media (max-width: 1180px) { .floater { display: none; } }
+.rise { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+.scan-bar { animation: scanBar 3.2s ease-in-out infinite; }
+.pulse-ring { animation: pulseRing 2.4s ease-in-out infinite; }
+@keyframes drift { to { background-position: 240px 120px; } }
+@keyframes float { 50% { transform: translateY(-8px) rotate(var(--r, 0deg)); } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes scanBar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(132px); } }
+@keyframes pulseRing { 50% { box-shadow: 0 0 0 6px rgba(52,82,255,.10); } }
+
+/* Hero input pill */
+.pill-form { display: flex; align-items: center; width: 100%; padding: 8px; background: #fff; border: 1px solid #D5DAE3; border-radius: 999px; box-shadow: 0 1px 2px rgba(11,13,18,.05), 0 14px 36px rgba(11,13,18,.08); transition: border-color .15s, box-shadow .15s; }
+.pill-form:focus-within { border-color: #3452FF; box-shadow: 0 0 0 4px rgba(52,82,255,.12), 0 14px 36px rgba(11,13,18,.08); }
+.pill-go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: none; border-radius: 999px; background: #3452FF; color: #fff; font-weight: 600; white-space: nowrap; cursor: pointer; border: 0; transition: background-color .15s; }
+.pill-go:hover { background: #2238D9; }
+.pill-go:disabled { opacity: .6; cursor: default; }
+@media (max-width: 700px) {
+  .pill-form { flex-direction: column; align-items: stretch; border-radius: 28px; gap: 4px; }
+  .pill-form .pill-sep { display: none; }
+  .pill-go { width: 100%; }
+}
+
 .spin { animation: spin 1s linear infinite; }
 .fade-up { animation: fadeUp .35s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.sweep { animation: sweep 1.3s ease-in-out infinite; }

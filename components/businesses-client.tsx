@@ -1,8 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ReadingSite } from "./reading-site";
 
-export function AddBusinessForm({ compact = false }: { compact?: boolean }) {
+export function AddBusinessForm({ compact = false, endpoint = "/api/businesses", cta = "Start tracking", disabled = false }: { compact?: boolean; endpoint?: string; cta?: string; disabled?: boolean }) {
   const router = useRouter();
   const [website, setWebsite] = useState("");
   const [city, setCity] = useState("");
@@ -15,7 +16,7 @@ export function AddBusinessForm({ compact = false }: { compact?: boolean }) {
         e.preventDefault();
         setBusy(true);
         setErr(null);
-        const res = await fetch("/api/businesses", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ website, city }) });
+        const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ website, city: city.trim() || null }) });
         const json = await res.json().catch(() => ({}));
         setBusy(false);
         if (!res.ok) return setErr(json.error?.message ?? "Couldn't add it.");
@@ -24,9 +25,10 @@ export function AddBusinessForm({ compact = false }: { compact?: boolean }) {
     >
       <div className={`flex flex-col gap-3 ${compact ? "sm:flex-row" : ""}`}>
         <label className="flex flex-1 flex-col gap-1.5 text-sm font-semibold">Website URL<input className="input font-normal" placeholder="yourwebsite.com" value={website} onChange={(e) => setWebsite(e.target.value)} required /></label>
-        <label className="flex flex-1 flex-col gap-1.5 text-sm font-semibold">City / Country<input className="input font-normal" placeholder="Austin, TX" value={city} onChange={(e) => setCity(e.target.value)} required minLength={2} /></label>
+        <label className="flex flex-1 flex-col gap-1.5 text-sm font-semibold"><span>City / Country <span className="font-normal text-muted">(optional)</span></span><input className="input font-normal" placeholder="Austin, TX · blank for online businesses" value={city} onChange={(e) => setCity(e.target.value)} /></label>
       </div>
-      <button className="btn btn-primary self-start" disabled={busy}>{busy ? "Reading your website…" : "Start tracking"}</button>
+      <button className="btn btn-primary self-start" disabled={busy || disabled}>{busy ? "Reading the website…" : cta}</button>
+      {busy && <ReadingSite site={website} />}
       {err && <p role="alert" className="m-0 text-sm">{err}</p>}
     </form>
   );
@@ -57,5 +59,62 @@ export function KeepButton({ businessId }: { businessId: string }) {
     >
       Keep tracking this one
     </button>
+  );
+}
+
+/** Track a business the user already owns (free check run while on a paid plan). */
+export function TrackButton({ businessId }: { businessId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="flex flex-col gap-2">
+      <button
+        className="btn btn-primary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          const res = await fetch(`/api/businesses/${businessId}/track`, { method: "POST" });
+          const json = await res.json().catch(() => ({}));
+          setBusy(false);
+          if (res.ok) {
+            router.push(`/app/b/${businessId}`);
+            router.refresh();
+          } else setError(json?.error?.message ?? "Couldn't start tracking. Please try again.");
+        }}
+      >
+        {busy ? "Starting…" : "Start tracking and run the full report"}
+      </button>
+      {error && <span className="text-sm text-muted" role="alert">{error}</span>}
+    </span>
+  );
+}
+
+/** One-off full report from a free check (uses a Checker credit; never re-scanned). */
+export function OneOffButton({ businessId, note }: { businessId: string; note?: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="flex flex-col gap-1">
+      <button
+        className="btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          const res = await fetch(`/api/businesses/${businessId}/one-off`, { method: "POST" });
+          const json = await res.json().catch(() => ({}));
+          setBusy(false);
+          if (res.ok) router.push(`/app/b/${businessId}`);
+          else setError(json?.error?.message ?? "Couldn't start the report. Please try again.");
+        }}
+      >
+        {busy ? "Starting…" : "Full report once, no tracking"}
+      </button>
+      {note && <span className="text-[13px] text-muted">{note}</span>}
+      {error && <span className="text-sm text-muted" role="alert">{error}</span>}
+    </span>
   );
 }

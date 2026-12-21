@@ -20,7 +20,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/scans/[id]/bus
   if (!body.ok) return body.res;
 
   const db = supabaseAdmin();
-  const { data: biz } = await db.from("businesses").select("id, name, category, city, region, country, services, aliases").eq("id", access.business.id).single();
+  const { data: biz } = await db.from("businesses").select("id, name, category, city, region, country, services, aliases, domain, custom_questions").eq("id", access.business.id).single();
   if (!biz) return apiError(404, "not_found", "Business not found");
 
   const patch: Record<string, unknown> = {};

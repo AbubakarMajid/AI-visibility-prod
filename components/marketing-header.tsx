@@ -1,10 +1,10 @@
 import { getUser } from "@/lib/supabase/server";
 import { NavLink, SiteHeader } from "./brand";
 
-export async function MarketingHeader({ active }: { active?: "pricing" | "sample" }) {
+export async function MarketingHeader({ active, transparent = false }: { active?: "pricing" | "sample"; transparent?: boolean }) {
   const user = await getUser();
   return (
-    <SiteHeader>
+    <SiteHeader wide={transparent} transparent={transparent}>
       <span className="hidden gap-6 sm:flex">
         <NavLink href="/#how">How it works</NavLink>
         <NavLink href="/#faq">FAQ</NavLink>

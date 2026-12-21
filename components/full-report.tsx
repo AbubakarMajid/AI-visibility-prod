@@ -1,11 +1,28 @@
 import type { ReactNode } from "react";
-import type { BusinessView, ReportExtras, ScanView } from "@/lib/views";
-import { pluralLabel } from "@/lib/pipeline/categories";
-import { AnswerItem, CompetitorBars, EngineCounts, engineNames, HowMeasured, initials, ScoreLabelLine, ScoreTile, Section } from "./report-parts";
+import type { BusinessView, ReportExtras, ScanView, SourceView } from "@/lib/views";
+import { ACTIONABLE_KINDS, type SourceKind } from "@/lib/pipeline/rollup";
+import { sourceTask } from "@/lib/pipeline/tasks";
+import { businessMeta, pluralLabel } from "@/lib/pipeline/categories";
+import { AnswerItem, CompetitorBars, engineNames, HowMeasured, initials, ScoreLabelLine, ScoreTile, Section } from "./report-parts";
+import { EngineLogo } from "./brand";
+import { ENGINE_LABEL } from "@/lib/engines/types";
 import { FixPackTabs, TaskList } from "./report-client";
 import { CopyButton } from "./copy-button";
 
-const KIND_LABEL: Record<string, string> = { directory: "Directory", blog: "Blog list", social: "Social", site: "Website" };
+const KIND_LABEL: Record<string, string> = {
+  directory: "Listing site",
+  blog: "Article",
+  community: "Discussion",
+  social: "Social",
+  competitor: "Competitor’s site",
+  other: "Not a listing",
+  site: "Website",
+};
+
+/** Sources you can actually get onto, most cited first. */
+function opportunities(sources: SourceView[]) {
+  return sources.filter((s) => ACTIONABLE_KINDS.includes(s.kind as SourceKind) && !(s.kind === "directory" && (s.domain === "google.com" || s.domain.endsWith(".google.com"))));
+}
 
 /** The full report body, shared by /app/b/:id and the static /sample. */
 export function FullReport({
@@ -27,7 +44,9 @@ export function FullReport({
 }) {
   const you = [biz.name, ...biz.aliases];
   const total = scan.answered;
-  const missingSources = scan.sources.filter((s) => s.listsYou === false && (s.kind === "directory" || s.kind === "blog"));
+  const opps = opportunities(scan.sources);
+  const otherSources = scan.sources.filter((s) => !opps.includes(s));
+  const missingSources = opps.filter((s) => s.listsYou === false);
   const gap =
     missingSources.length >= 2
       ? `Biggest gap: ${missingSources.length === 2 ? "two" : missingSources.length} sites AI relies on don’t list you.`
@@ -47,30 +66,36 @@ export function FullReport({
       {banner}
 
       {/* Summary */}
-      <section className="card flex flex-col gap-5 p-5 shadow-[0_20px_50px_rgba(11,13,18,.06)] sm:p-8">
+      <section className="card flex flex-col gap-6 p-5 shadow-[0_20px_50px_rgba(11,13,18,.06)] sm:p-8">
         <div className="flex flex-wrap items-center gap-6">
           <ScoreTile score={scan.score} />
-          <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
+          <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2.5">
             <div className="text-sm text-muted">
-              {cap(biz.categoryLabel)} · {biz.place}{biz.domain && <> · <span className="mono">{biz.domain}</span></>}
+              {businessMeta(biz)}{biz.domain && <>{businessMeta(biz) && " · "}<span className="mono">{biz.domain}</span></>}
             </div>
             <h1 className="m-0 text-[32px] font-semibold leading-[1.05] tracking-[-.04em] sm:text-[40px]">{biz.name}</h1>
-            <p className="m-0 text-[17px] leading-snug text-[#3A3F4B] sm:text-[19px]">
-              Named in <strong className="text-ink">{scan.hits} of {total}</strong> answers. {gap}
+            <div className="text-sm" title="Estimated from live AI answers"><ScoreLabelLine label={scan.label} /></div>
+            <p className="m-0 text-[17px] leading-snug text-[#3A3F4B]">
+              Named in <strong className="text-ink">{scan.hits} of {total}</strong> answers.
+              {gap && <span className="text-muted"> {gap}</span>}
             </p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted">
-              <ScoreLabelLine label={scan.label} />
-              <span>Estimated from live AI answers</span>
-              <span>· Website linked in {scan.links} of {total}</span>
-            </div>
-            {freeScore != null && (
-              <div className="text-[13px] text-muted">Free check: {freeScore} · Full check: <strong className="text-ink">{scan.score}</strong>, from {total} answers instead of the free check’s 6 questions, so more accurate</div>
-            )}
           </div>
         </div>
-        <div className="border-t border-[#EDEFF3] pt-4">
-          <EngineCounts showSoon={false} perEngine={scan.perEngine} />
-        </div>
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#EDEFF3] pt-5 sm:grid-cols-4">
+          {(["chatgpt", "gemini"] as const).map((e) => (
+            <Stat key={e} label={<span className="flex items-center gap-1.5"><EngineLogo engine={e} size={16} dim={scan.perEngine[e].total === 0} />{ENGINE_LABEL[e]}</span>}>
+              {scan.perEngine[e].total === 0 ? <span className="text-faint">Not connected</span> : <><strong>{scan.perEngine[e].hits}</strong> of {scan.perEngine[e].answered}</>}
+            </Stat>
+          ))}
+          <Stat label="Website linked"><strong>{scan.links}</strong> of {total}</Stat>
+          {freeScore != null ? (
+            <Stat label="Free → full check" title={`The full check asks ${total} questions instead of the free check’s 6, so it’s more accurate.`}>
+              {freeScore} → <strong>{scan.score}</strong>
+            </Stat>
+          ) : (
+            <Stat label="Questions asked"><strong>{total}</strong></Stat>
+          )}
+        </dl>
       </section>
 
       {extras.changes && extras.changes.previous_score != null && <WhatChanged changes={extras.changes} />}
@@ -103,25 +128,47 @@ export function FullReport({
 
       {/* Sources */}
       {scan.sources.length > 0 && (
-        <Section title="Where AI finds your competitors" sub={`The sites ${engineNames(scan.perEngine)} used most. Get onto the ones that don’t list you.`}>
-          {scan.sources.slice(0, 6).map((s) => (
-            <div key={s.domain} className="flex flex-wrap items-center gap-3 border-t border-[#EDEFF3] py-3.5 sm:flex-nowrap">
-              <div className="min-w-0 flex-[1_1_240px]">
-                <div className="mono truncate text-[15px] font-medium">{s.kind === "blog" && s.title ? `“${s.title.slice(0, 70)}”` : s.domain}</div>
-                <div className="text-sm text-muted">{KIND_LABEL[s.kind]} · used in {s.count} {s.count === 1 ? "answer" : "answers"}{s.kind === "blog" && <> · <span className="mono">{s.domain}</span></>}</div>
+        <Section
+          title="Where AI finds your competitors"
+          sub={opps.length > 0 ? `The listing sites, articles and threads ${engineNames(scan.perEngine)} used. Get onto the ones that don’t list you.` : `The sites ${engineNames(scan.perEngine)} used. None of them is a list you can join, so start with your website and Google profile.`}
+        >
+          {opps.slice(0, 6).map((s) => {
+            const task = extras.fixPack ? sourceTask({ domain: s.domain, top_url: s.topUrl, title: s.title, count: s.count, kind: s.kind, lists_you: s.listsYou, how_to: s.howTo }, extras.fixPack, total) : null;
+            const named = s.kind !== "directory" && s.title;
+            return (
+              <div key={s.domain} className="flex flex-wrap items-center gap-3 border-t border-[#EDEFF3] py-3.5 sm:flex-nowrap">
+                <div className="min-w-0 flex-[1_1_240px]">
+                  <div className="truncate text-[15px] font-medium">
+                    {s.topUrl ? <a href={s.topUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-ink no-underline hover:underline">{named ? `“${s.title!.slice(0, 70)}”` : <span className="mono">{s.domain}</span>}</a> : <span className="mono">{s.domain}</span>}
+                  </div>
+                  <div className="text-sm text-muted">
+                    {KIND_LABEL[s.kind] ?? "Website"} · used in {s.count} {s.count === 1 ? "answer" : "answers"}{named && <> · <span className="mono">{s.domain}</span></>}
+                  </div>
+                  {s.howTo && s.listsYou !== true && <div className="mt-0.5 text-sm text-[#3A3F4B]">{s.howTo}</div>}
+                </div>
+                {s.listsYou === true ? <span className="pill-yes">Lists you</span> : s.listsYou === false ? <span className="pill-no">{s.kind === "directory" ? "Not listed" : "Not included"}</span> : <span className="pill-check">Check</span>}
+                {task?.copy && <CopyButton text={task.copy} label={task.action_label} openUrl={task.action === "copy_open" ? task.href : null} />}
               </div>
-              {s.listsYou === true ? <span className="pill-yes">Lists you</span> : s.listsYou === false ? <span className="pill-no">{s.kind === "blog" ? "Not included" : "Not listed"}</span> : <span className="pill-check">Check</span>}
-              {s.listsYou !== true && s.kind === "directory" && extras.fixPack && (
-                <CopyButton text={extras.fixPack.listing_description} label="Get listed ↗" openUrl={`https://${s.domain}`} />
-              )}
-              {s.listsYou !== true && s.kind === "blog" && extras.fixPack && <CopyButton text={extras.fixPack.pitch_email} label="Copy pitch email" />}
-            </div>
-          ))}
-          {scan.sources.length > 6 && (
+            );
+          })}
+          {otherSources.length > 0 && (
             <details className="border-t border-[#EDEFF3] pt-3">
-              <summary className="text-[15px] font-semibold text-blue">Show all {scan.sources.length} sources</summary>
+              <summary className="text-[15px] font-semibold text-blue">
+                {opps.length > 0 ? `Also cited: ${otherSources.length} ${otherSources.length === 1 ? "site" : "sites"} you can’t get listed on` : `Show all ${otherSources.length} cited sites`}
+              </summary>
+              <p className="mb-0 mt-2 text-sm text-muted">Competitors’ own websites, social posts and pages that aren’t lists. Useful context, nothing to do.</p>
               <div className="mono mt-3 flex flex-wrap gap-2 text-[13px]">
-                {scan.sources.slice(6).map((s) => <span key={s.domain} className="rounded-md bg-page px-2 py-1">{s.domain} · {s.count}</span>)}
+                {otherSources.map((s) => (
+                  <span key={s.domain} className="rounded-md bg-page px-2 py-1">{s.domain} · {s.count} · <span className="font-sans text-muted">{KIND_LABEL[s.kind] ?? "Website"}</span></span>
+                ))}
+              </div>
+            </details>
+          )}
+          {opps.length > 6 && (
+            <details className="border-t border-[#EDEFF3] pt-3">
+              <summary className="text-[15px] font-semibold text-blue">Show {opps.length - 6} more places to get listed</summary>
+              <div className="mono mt-3 flex flex-wrap gap-2 text-[13px]">
+                {opps.slice(6).map((s) => <span key={s.domain} className="rounded-md bg-page px-2 py-1">{s.domain} · {s.count}</span>)}
               </div>
             </details>
           )}
@@ -162,7 +209,7 @@ export function FullReport({
 
       <HowMeasured kind="full" city={biz.city} geminiOff={scan.perEngine.gemini.total === 0} />
       <p className="m-0 px-1 text-[13px] text-faint">
-        Questions are the same every week for {pluralLabel(biz.categoryLabel)} in {biz.city}, so scores compare week to week.
+        Questions stay the same every week{biz.city ? ` for ${pluralLabel(biz.categoryLabel)} in ${biz.city}` : ""} unless you edit them, so scores compare week to week.
       </p>
     </div>
   );
@@ -187,5 +234,13 @@ function WhatChanged({ changes }: { changes: NonNullable<ReportExtras["changes"]
   );
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export { initials };
+
+function Stat({ label, title, children }: { label: ReactNode; title?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1" title={title}>
+      <dt className="text-[12px] font-medium uppercase tracking-[.04em] text-muted">{label}</dt>
+      <dd className="m-0 text-[17px] text-[#3A3F4B]">{children}</dd>
+    </div>
+  );
+}
