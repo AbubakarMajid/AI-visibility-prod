@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# private handoff brief, kept locally only
+/ai-visibility-report-handoff/

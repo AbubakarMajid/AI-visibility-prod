@@ -2,8 +2,6 @@
 
 Local business owners enter their website and city. The app asks ChatGPT and Gemini the questions their customers ask, then shows the visibility score, who gets recommended instead, the raw answers, and copy-ready fixes. Paid plans re-check every week.
 
-Design handoff and the implementation plan live in [`ai-visibility-report-handoff/`](ai-visibility-report-handoff/).
-
 ## How it works
 
 1. **Free check** (`/` → `/scan/:id` → `/r/:id`): fetch the site, infer the name, category, aliases and phone, and show a non-blocking inline confirm. Then ask 6 questions on each of 2 engines (12 answers). The results show the score, competitors, 2 raw answers and a blurred paywall.
@@ -24,7 +22,7 @@ score = round(100 × answers that mention the business by name OR link its domai
 Next.js 16 (App Router, TypeScript, Tailwind 4) on Vercel · Supabase Postgres + Auth · OpenAI Responses API with `web_search` · Gemini with `google_search` grounding · Paddle Billing (sandbox, overlay) · Resend · Vercel Cron · zod · vitest.
 
 ```
-app/                 pages + API routes (see docs/implementation-plan.md for the route list)
+app/                 pages + API routes
 lib/engines/         ask(question, location) -> RawAnswer, one per engine
 lib/pipeline/        resolve-business, questions, run-answers, extract, match, score, rollup,
                      site-audit, site-rules, fix-pack, tasks, diff, report, create-scan
