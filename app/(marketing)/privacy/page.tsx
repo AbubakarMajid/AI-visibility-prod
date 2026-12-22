@@ -23,7 +23,7 @@ export default function Privacy() {
           <li><strong>Scan results:</strong> the questions asked, the AI assistants’ answers, the businesses and websites they mention, your score, and the tasks you tick off.</li>
           <li><strong>Settings:</strong> your email alert choices.</li>
           <li><strong>Billing records:</strong> your plan, subscription status and renewal dates. Payments are handled by Paddle (see section 4). We never see or store your full card number; we show only the card brand, last four digits and expiry date that Paddle returns.</li>
-          <li><strong>Usage and abuse prevention:</strong> counts of checks run, and your IP address to limit free checks to a few a day. IP-based counters are kept for that day only.</li>
+          <li><strong>Usage and abuse prevention:</strong> counts of checks run, and your IP address and a browser cookie to limit free checks. These counters are deleted after about 2 months.</li>
           <li><strong>Technical logs:</strong> our hosting providers keep standard request logs (IP address, browser, time) for security and debugging.</li>
         </ul>
       </Clause>
@@ -33,7 +33,7 @@ export default function Privacy() {
           <li>To run checks and reports you ask for, and re-scan tracked businesses each week.</li>
           <li>To sign you in, keep your account secure, and send the sign-in links and alert emails you chose.</li>
           <li>To manage your subscription and tell you about billing problems.</li>
-          <li>To prevent abuse and keep costs under control (for example, daily limits on free checks).</li>
+          <li>To prevent abuse and keep costs under control (for example, limits on free checks).</li>
         </ul>
         <p>We don’t sell your data, use it for advertising, or use it to train AI models. We use it because it’s needed to provide the service you asked for (contract), to keep the service secure (legitimate interests), or because you chose it (for example, alert emails).</p>
       </Clause>

@@ -45,7 +45,7 @@ export default async function Usage() {
     <>
       <Panel title="This month" desc={`Limits reset on ${resets}.`} aside={unlimited ? <span className="rounded-full bg-tint px-2.5 py-1 text-[12px] font-semibold text-blue">Admin · no limits</span> : null}>
         {!paid ? (
-          <p className="m-0 text-[14px] text-muted">You’re on the free plan: free checks only, up to 3 a day. <Link href="/app/profile/billing">See plans →</Link></p>
+          <p className="m-0 text-[14px] text-muted">You’re on the free plan: 1 free check a day. <Link href="/app/profile/billing">See plans →</Link></p>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2">
             <Meter label="Tracked businesses" used={tracked.count ?? 0} limit={plan.businessLimit} note="Weekly re-scans included." />

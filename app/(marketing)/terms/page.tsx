@@ -42,7 +42,7 @@ export default function Terms() {
 
       <Clause n={4} title="Plans, billing and Paddle">
         <ul>
-          <li>Free checks are free and limited to a few a day.</li>
+          <li>Free checks are free and limited: 3 without an account, then 1 a day with a free account.</li>
           <li>Paid plans (Pro and Agency) are subscriptions billed monthly or yearly in advance, at the price shown when you subscribe.</li>
           <li>Our order process is run by our online reseller <strong>Paddle.com</strong>. Paddle is the <strong>merchant of record</strong> for all orders: it sells the subscription to you, handles payment, tax and invoices, and provides customer service for billing questions. Paddle’s <a href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noopener">buyer terms</a> apply to your purchase.</li>
           <li>Subscriptions renew automatically until cancelled. If a payment fails, Paddle retries; if it keeps failing, the subscription ends.</li>

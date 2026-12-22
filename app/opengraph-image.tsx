@@ -1,3 +1,4 @@
+import { engineList } from "@/lib/engine-names";
 import { ImageResponse } from "next/og";
 
 export const alt = "Shortlisted: is AI recommending your business?";
@@ -21,7 +22,7 @@ export default function OpengraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <span style={{ fontSize: 76, fontWeight: 700, letterSpacing: -3, lineHeight: 1.05 }}>Is AI recommending your business?</span>
-          <span style={{ fontSize: 32, color: "#5C6370", lineHeight: 1.35 }}>See what ChatGPT and Gemini tell your customers, who they recommend instead, and the fixes that change it.</span>
+          <span style={{ fontSize: 32, color: "#5C6370", lineHeight: 1.35 }}>See what {engineList()} tells your customers, who it recommends instead, and the fixes that change it.</span>
         </div>
         <div style={{ display: "flex", gap: 14, fontSize: 26 }}>
           <span style={{ background: "#3452FF", color: "#fff", padding: "10px 22px", borderRadius: 999 }}>Free check in 30 seconds</span>

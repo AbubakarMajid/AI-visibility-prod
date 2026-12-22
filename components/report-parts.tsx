@@ -38,7 +38,7 @@ export function ScoreLabelLine({ label }: { label: string | null }) {
 }
 
 /** `total` = answers asked of that engine; 0 means it wasn't connected for this scan. */
-export function EngineCounts({ perEngine, showSoon = true }: { perEngine: Record<Engine, { hits: number; answered: number; total: number }>; showSoon?: boolean }) {
+export function EngineCounts({ perEngine, showSoon = false }: { perEngine: Record<Engine, { hits: number; answered: number; total: number }>; showSoon?: boolean }) {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#3A3F4B]">
       {(["chatgpt", "gemini"] as Engine[]).map((e) =>

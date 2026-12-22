@@ -1,7 +1,7 @@
 import "server-only";
 import { activeEngines } from "@/lib/engines";
 import { env } from "@/lib/env";
-import { FREE_SCANS_PER_IP_PER_DAY, bumpCounter, getCounter, keys } from "@/lib/rate-limit";
+import { FREE_CHECKS, bumpCounter, getCounter, keys } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Category } from "./categories";
 import { createScan } from "./create-scan";
@@ -22,7 +22,7 @@ export type StartResult =
 
 const DAY_MS = 24 * 3600 * 1000;
 
-export async function startFreeScan(input: StartInput, who: { ip: string; anonToken: string; userId: string | null; admin?: boolean }): Promise<StartResult> {
+export async function startFreeScan(input: StartInput, who: { ip: string; anonToken: string; userId: string | null; admin?: boolean; paid?: boolean }): Promise<StartResult> {
   const db = supabaseAdmin();
   const loc = parseLocation(input.city);
   const domain = input.website ? normalizeDomain(input.website) : null;
@@ -38,11 +38,11 @@ export async function startFreeScan(input: StartInput, who: { ip: string; anonTo
     }
   }
 
-  // 3 free checks per IP per day. Paid plans run extra full checks from the Checker page.
-  // Admins skip the per-IP limit; so does local dev, where every visitor is ::1.
-  const ipLimited = !who.admin && process.env.NODE_ENV === "production";
-  if (ipLimited && (await getCounter(keys.ip(who.ip))) >= FREE_SCANS_PER_IP_PER_DAY) {
-    return { ok: false, status: 429, code: "rate_limited", message: "You've run 3 free checks today. Try again tomorrow." };
+  // Free-check limits. Paid plans and admins have none; local dev skips them too (every visitor is ::1).
+  const limited = !who.admin && !who.paid && process.env.NODE_ENV === "production";
+  if (limited) {
+    const blocked = await freeCheckBlock(who);
+    if (blocked) return { ok: false, status: 429, code: "rate_limited", message: blocked };
   }
   if ((await getCounter(keys.spend())) + FREE_QUESTIONS * activeEngines().length > env("MAX_ENGINE_CALLS_PER_DAY")) {
     return { ok: false, status: 503, code: "busy", message: "We're busy right now. Please try again in an hour." };
@@ -73,7 +73,13 @@ export async function startFreeScan(input: StartInput, who: { ip: string; anonTo
   if (ins.error) throw ins.error;
 
   const scanId = await createScan(ins.data, "free", loc.display, { review: true });
-  await bumpCounter(keys.ip(who.ip));
+  if (limited) {
+    await Promise.all(
+      who.userId
+        ? [bumpCounter(keys.userDay(who.userId)), bumpCounter(keys.ip(who.ip))]
+        : [bumpCounter(keys.ip30(who.ip)), bumpCounter(keys.browser(who.anonToken))],
+    );
+  }
 
   return { ok: true, scanId, cached: false, business: { id: ins.data.id, name: ins.data.name, category: ins.data.category, city: ins.data.city, domain: ins.data.domain } };
 }
@@ -127,4 +133,19 @@ async function cloneFreeScan(scanId: string, businessId: string, who: { anonToke
     so.data?.length ? db.from("scan_sources").insert(strip(so.data)) : null,
   ]);
   return newId;
+}
+
+/** Why this person can't run another free check right now, or null. */
+async function freeCheckBlock(who: { ip: string; anonToken: string; userId: string | null }): Promise<string | null> {
+  if (who.userId) {
+    const [mine, ipTotal] = await Promise.all([getCounter(keys.userDay(who.userId)), getCounter(keys.ip(who.ip))]);
+    if (mine >= FREE_CHECKS.accountPerDay) return "Free accounts get 1 check a day. Try again tomorrow, or upgrade for unlimited checks.";
+    if (ipTotal >= FREE_CHECKS.accountsPerIpPerDay) return "Too many free checks from this network today. Try again tomorrow.";
+    return null;
+  }
+  const [ip30, browser] = await Promise.all([getCounter(keys.ip30(who.ip)), getCounter(keys.browser(who.anonToken))]);
+  if (browser >= FREE_CHECKS.guestPerBrowser || ip30 >= FREE_CHECKS.guestPerIp30Days) {
+    return "You've used your 3 free checks. Create a free account for 1 check a day.";
+  }
+  return null;
 }

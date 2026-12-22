@@ -1,3 +1,4 @@
+import { engineList } from "@/lib/engine-names";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
@@ -8,7 +9,7 @@ const serif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: [
 
 export const metadata: Metadata = {
   title: "Shortlisted: is AI recommending your business?",
-  description: "We ask ChatGPT and Gemini what your customers ask, then show who gets recommended instead and the five fixes that change it.",
+  description: `We ask ${engineList()} what your customers ask, then show who gets recommended instead and the five fixes that change it.`,
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
 };
 

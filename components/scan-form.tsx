@@ -93,8 +93,8 @@ export function ScanForm({ size = "lg", defaultCity = "" }: { size?: "lg" | "md"
 
       {error && error.code !== "no_website" && (
         <div role="alert" className="mt-4 rounded-[20px] border border-rule bg-white p-4 text-left text-[15px]">
-          <strong className="block">{error.code === "rate_limited" ? "You’ve run 3 free scans today" : error.code === "busy" ? "We’re busy right now" : "That didn't work"}</strong>
-          <span className="text-muted">{error.message}{error.code === "rate_limited" && " Pro scans aren’t limited this way."}</span>
+          <strong className="block">{error.code === "rate_limited" ? "Free check limit reached" : error.code === "busy" ? "We’re busy right now" : "That didn't work"}</strong>
+          <span className="text-muted">{error.message}{error.code === "rate_limited" && <> <a href="/pricing">Pro and Agency</a> have unlimited checks.</>}</span>
         </div>
       )}
     </form>

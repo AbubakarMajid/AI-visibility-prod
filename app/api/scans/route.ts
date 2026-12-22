@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiError, ensureAnonToken, parseBody, routeError } from "@/lib/api";
 import { CATEGORY_KEYS } from "@/lib/pipeline/categories";
 import { startFreeScan } from "@/lib/pipeline/start-free-scan";
+import { accessPlanFor } from "@/lib/request-cache";
 import { clientIp } from "@/lib/rate-limit";
 import { isAdmin } from "@/lib/env";
 import { getUser } from "@/lib/supabase/server";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   try {
     const r = await startFreeScan(
       { website: body.data.website || null, city: body.data.city || null, manual: body.data.manual ?? null },
-      { ip: clientIp(req.headers), anonToken, userId: user?.id ?? null, admin: isAdmin(user?.email) },
+      { ip: clientIp(req.headers), anonToken, userId: user?.id ?? null, admin: isAdmin(user?.email), paid: user ? (await accessPlanFor(user.id, user.email ?? null)).plan !== "free" : false },
     );
     if (!r.ok) return apiError(r.status, r.code, r.message);
     return Response.json({ scanId: r.scanId, cached: r.cached, business: r.business });

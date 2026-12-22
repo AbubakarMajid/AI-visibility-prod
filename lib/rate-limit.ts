@@ -1,9 +1,15 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-export const FREE_SCANS_PER_IP_PER_DAY = 3;
+/** Free checks (6 questions). Paid plans have no free-check limit. */
+export const FREE_CHECKS = {
+  guestPerIp30Days: 3, // signed out, per IP address per 30-day window
+  guestPerBrowser: 3, // signed out, per browser cookie, ever
+  accountPerDay: 1, // free account, per account per day
+  accountsPerIpPerDay: 5, // free accounts together, per IP per day (stops account farming)
+};
 /** One-off full reports from the Checker page, per calendar month (UTC). */
-export const CHECKS_PER_MONTH: Record<"free" | "pro" | "agency", number> = { free: 0, pro: 15, agency: 25 };
+export const CHECKS_PER_MONTH: Record<"free" | "pro" | "agency", number> = { free: 0, pro: 20, agency: 75 };
 /** Extra tracked-business swaps per calendar month, on top of the plan's slots. */
 export const SWAPS_PER_MONTH: Record<"free" | "pro" | "agency", number> = { free: 0, pro: 2, agency: 10 };
 /** Question edits that re-scan straight away, per business per day. */
@@ -16,6 +22,9 @@ export const monthStamp = (d = new Date()) => d.toISOString().slice(0, 7);
 
 export const keys = {
   ip: (ip: string) => `ip:${ip}:${dayStamp()}`,
+  ip30: (ip: string) => `ip30:${ip}:${Math.floor(Date.now() / (30 * 86_400_000))}`,
+  browser: (anonToken: string) => `anon:${anonToken}`,
+  userDay: (userId: string) => `free:${userId}:${dayStamp()}`,
   places: (ip: string) => `places:${ip}:${new Date().toISOString().slice(0, 13)}`,
   spend: () => `spend:${dayStamp()}`,
   checks: (userId: string) => `checks:${userId}:${monthStamp()}`,

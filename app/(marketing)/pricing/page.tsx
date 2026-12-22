@@ -1,20 +1,21 @@
 import { Footer } from "@/components/brand";
 import { MarketingHeader } from "@/components/marketing-header";
 import { PricingCards } from "@/components/pricing-client";
+import { engineList } from "@/lib/engine-names";
 
 export const metadata = { title: "Pricing · Shortlisted" };
 
 const ROWS: [string, string, string, string][] = [
   ["Businesses", "1 scan each", "1", "5"],
   ["Questions per scan", "6", "10", "10"],
-  ["Engines", "ChatGPT, Gemini", "ChatGPT, Gemini", "ChatGPT, Gemini"],
+  ["AI assistants", engineList(), engineList(), engineList()],
   ["Competitor leaderboard", "✓", "✓", "✓"],
   ["Cited sources and actions", "—", "✓", "✓"],
   ["Website AI-readiness check", "—", "✓", "✓"],
   ["Fix pack and weekly plan", "—", "✓", "✓"],
   ["Weekly re-scan and alerts", "—", "✓", "✓"],
-  ["Prospect checks", "3 a day", "3 a day", "25 a month"],
-  ["Perplexity and Claude", "Coming soon", "Coming soon", "Coming soon"],
+  ["Free checks", "3 to try, then 1 a day with a free account", "Unlimited", "Unlimited"],
+  ["Extra full reports (any website)", "—", "20 a month", "75 a month"],
 ];
 
 const FAQ = [

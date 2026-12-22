@@ -2,6 +2,7 @@ import Link from "next/link";
 import { EngineLogo, Footer } from "@/components/brand";
 import { MarketingHeader } from "@/components/marketing-header";
 import { ScanForm } from "@/components/scan-form";
+import { engineList, liveEngines } from "@/lib/engine-names";
 
 const QUESTIONS = [
   "dentist open on Sunday near Zilker",
@@ -21,13 +22,16 @@ const GROUPS = [
   ["Home services", "Plumbers, AC repair, cleaners: “same day, near me”."],
 ];
 
+const ENGINES = engineList();
+const SOON = ["Gemini", "Claude", "Perplexity"].filter((n) => !liveEngines().includes(n)).join(", ").replace(/, ([^,]*)$/, " and $1");
+
 const FAQ = [
-  ["Is this exactly what my customers see?", "Close, not exact. We ask ChatGPT and Gemini with web search on and your city as the location, and keep the same questions every week because answers vary. The apps also personalise by each person’s history, so your score is an estimate, and we show the raw answers so you can judge for yourself."],
+  ["Is this exactly what my customers see?", `Close, not exact. We ask ${ENGINES} with web search on and your city as the location, and keep the same questions every week because answers vary. The apps also personalise by each person’s history, so your score is an estimate, and we show the raw answers so you can judge for yourself.`],
   ["How fast will I start showing up?", "Usually over weeks, not days. AI answers change as the sites they cite change. Weekly re-checks show you when a fix starts to land."],
   ["What do I actually have to do?", "Five things a week, each with the text written for you: a directory listing, a line of website code, a review request. Most take a few minutes."],
   ["Do you post or email anyone for me?", "No. We draft listings, emails and replies; you send them."],
-  ["Which AI assistants do you check?", "ChatGPT and Gemini today. Perplexity and Claude are coming soon."],
-  ["How much does it cost?", "The check is free. Pro is $12 a month (or $120 a year) for the full report, fixes and weekly tracking. Agencies can track 5 businesses for $49 a month. Both include extra one-off full reports on any website (15 or 25 a month). Cancel anytime."],
+  ["Which AI assistants do you check?", `${ENGINES} today. ${SOON} are next.`],
+  ["How much does it cost?", "The check is free. Pro is $12 a month (or $120 a year) for the full report, fixes and weekly tracking. Agencies can track 5 businesses for $49 a month. Both include unlimited free checks and extra full reports on any website (20 or 75 a month). Cancel anytime."],
 ];
 
 export default function Landing() {
@@ -74,8 +78,7 @@ export default function Landing() {
             <div className="flex min-w-0 flex-[999_1_440px] flex-col gap-4 p-5 sm:px-7 sm:pb-7 sm:pt-[26px]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="flex gap-1 rounded-full bg-[#F2F4F7] p-1 text-[13px] font-semibold">
-                  <span className="rounded-full bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(11,13,18,.08)]">ChatGPT</span>
-                  <span className="px-3 py-1.5 text-muted">Gemini</span>
+                  {liveEngines().map((n, i) => <span key={n} className={i === 0 ? "rounded-full bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(11,13,18,.08)]" : "px-3 py-1.5 text-muted"}>{n}</span>)}
                 </span>
                 <span className="mono text-[11px] text-muted">LOCATION · AUSTIN, TX</span>
               </div>
@@ -130,14 +133,14 @@ export default function Landing() {
           <div>
             <div className="eyebrow text-blue">AI assistants</div>
             <h2 className="mt-3 text-[36px] font-semibold leading-[1.08] tracking-[-.04em] sm:text-[44px]">We check the assistants <span className="accent">your customers use.</span></h2>
-            <p className="mt-4 max-w-[380px] text-[16px] leading-relaxed text-muted">ChatGPT and Gemini today, with web search on and your city as the location. More are on the way.</p>
+            <p className="mt-4 max-w-[380px] text-[16px] leading-relaxed text-muted">{ENGINES} today, with web search on and your city as the location. More are on the way.</p>
           </div>
           <ul className="m-0 flex list-none flex-col p-0">
-            {([["chatgpt", "ChatGPT", true], ["gemini", "Gemini", true], ["claude", "Claude", false], ["perplexity", "Perplexity", false], ["grok", "Grok", false]] as const).map(([k, n, live]) => (
+            {([["chatgpt", "ChatGPT"], ["gemini", "Gemini"], ["claude", "Claude"], ["perplexity", "Perplexity"], ["grok", "Grok"]] as const).map(([k, n]) => [k, n, liveEngines().includes(n)] as const).map(([k, n, live]) => (
               <li key={k} className="flex items-center gap-3 border-b border-rule py-3.5">
                 <EngineLogo engine={k} size={30} dim={!live} />
                 <span className="flex-1 font-medium">{n}</span>
-                {live ? <span className="pill-yes">● Live</span> : <span className="pill-soft">Soon</span>}
+                {live ? <span className="pill-yes">● Live</span> : <span className="pill-soft">Coming soon</span>}
               </li>
             ))}
           </ul>
@@ -177,7 +180,7 @@ export default function Landing() {
           <h2 className="mt-3 text-[32px] font-semibold tracking-[-.04em] sm:text-[40px]">From “not on the list” to <span className="accent">recommended.</span></h2>
           <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["01 · Scan", "We ask what your customers ask", "Questions for your category and city, on ChatGPT and Gemini.", <span key="a" className="mono block rounded-xl border border-rule bg-white p-3 text-[12px]">“dentist open on Sunday near Zilker”</span>],
+              ["01 · Scan", "We ask what your customers ask", `Questions for your category and city, on ${ENGINES}.`, <span key="a" className="mono block rounded-xl border border-rule bg-white p-3 text-[12px]">“dentist open on Sunday near Zilker”</span>],
               ["02 · See", "Who gets picked, and from where", "The competitors AI names, and the sites it learned them from.", <span key="b" className="mono flex flex-col gap-2 rounded-xl border border-rule bg-white p-3 text-[12px]"><span className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">yelp.com</span><span className="pill-no flex-none !px-2 !py-0.5 !text-[11px]">Not listed</span></span><span className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">zocdoc.com</span><span className="pill-no flex-none !px-2 !py-0.5 !text-[11px]">Not listed</span></span></span>],
               ["03 · Fix", "Five things to do this week", "Listings, website code and messages, written for you.", <span key="c" className="flex flex-col gap-2 rounded-xl border border-rule bg-white p-3 text-[12px]"><span className="text-muted line-through">☑ Unblock AI crawlers</span><span className="flex justify-between">☐ List on yelp.com <span className="font-semibold text-blue">Copy</span></span></span>],
               ["04 · Track", "A re-check every week", "Fixes take weeks to land. You’ll see when they do.", <span key="d" className="flex items-center justify-between rounded-xl border border-rule bg-white p-3"><svg width="110" height="28" viewBox="0 0 110 28" aria-hidden><polyline points="0,24 20,22 40,23 60,16 80,13 100,6" fill="none" stroke="#3452FF" strokeWidth="2" /></svg><span className="mono whitespace-nowrap text-[12px] text-blue">17 → 41</span></span>],
