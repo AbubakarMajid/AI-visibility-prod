@@ -64,6 +64,8 @@ export function FullReport({
   const firstFour = [...done.filter((a) => !a.hit).slice(0, 2), ...done.filter((a) => a.hit).slice(0, 2)].sort((a, b) => a.questionNo - b.questionNo);
   const restAnswers = done.filter((a) => !firstFour.includes(a));
 
+  // Only the assistants this scan actually asked; unconnected ones are left out.
+  const asked = (["chatgpt", "gemini"] as const).filter((e) => scan.perEngine[e].total > 0);
   return (
     <div className="flex flex-col gap-6">
       {banner}
@@ -84,10 +86,10 @@ export function FullReport({
             </p>
           </div>
         </div>
-        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#EDEFF3] pt-5 sm:grid-cols-4">
-          {(["chatgpt", "gemini"] as const).map((e) => (
-            <Stat key={e} label={<span className="flex items-center gap-1.5"><EngineLogo engine={e} size={16} dim={scan.perEngine[e].total === 0} />{ENGINE_LABEL[e]}</span>}>
-              {scan.perEngine[e].total === 0 ? <span className="text-faint">Not connected</span> : <><strong>{scan.perEngine[e].hits}</strong> of {scan.perEngine[e].answered}</>}
+        <dl className={`m-0 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#EDEFF3] pt-5 ${asked.length > 1 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+          {asked.map((e) => (
+            <Stat key={e} label={<span className="flex items-center gap-1.5"><EngineLogo engine={e} size={16} />{ENGINE_LABEL[e]}</span>}>
+              <strong>{scan.perEngine[e].hits}</strong> of {scan.perEngine[e].answered}
             </Stat>
           ))}
           <Stat label="Website linked"><strong>{scan.links}</strong> of {total}</Stat>

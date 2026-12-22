@@ -138,12 +138,7 @@ export function LiveAnswers({ p, you, name, doneLabel }: { p: StepResult; you: s
   return (
     <>
       <div className="flex flex-wrap gap-2 text-[13px]">
-        {(["chatgpt", "gemini"] as Engine[]).map((e) =>
-          p.perEngine[e].total === 0 ? (
-            <span key={e} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1 pl-1 pr-3 text-faint">
-              <EngineLogo engine={e} size={22} dim /> {ENGINE_LABEL[e]} · not connected
-            </span>
-          ) : (
+        {(["chatgpt", "gemini"] as Engine[]).filter((e) => p.perEngine[e].total > 0).map((e) => (
             <span key={e} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1 pl-1 pr-3">
               <EngineLogo engine={e} size={22} /> {ENGINE_LABEL[e]} · {p.perEngine[e].done} of {p.perEngine[e].total}
             </span>

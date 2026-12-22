@@ -41,13 +41,7 @@ export function ScoreLabelLine({ label }: { label: string | null }) {
 export function EngineCounts({ perEngine, showSoon = false }: { perEngine: Record<Engine, { hits: number; answered: number; total: number }>; showSoon?: boolean }) {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#3A3F4B]">
-      {(["chatgpt", "gemini"] as Engine[]).map((e) =>
-        perEngine[e].total === 0 ? (
-          <span key={e} className="flex items-center gap-2 text-faint">
-            <EngineLogo engine={e} dim />
-            {ENGINE_LABEL[e]} not connected
-          </span>
-        ) : (
+      {(["chatgpt", "gemini"] as Engine[]).filter((e) => perEngine[e].total > 0).map((e) => (
           <span key={e} className="flex items-center gap-2">
             <EngineLogo engine={e} />
             {ENGINE_LABEL[e]} <strong className="text-ink">{perEngine[e].hits} of {perEngine[e].answered}</strong>
