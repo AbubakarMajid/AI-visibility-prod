@@ -3,7 +3,7 @@ import { apiError, routeError } from "@/lib/api";
 import { getAccessPlan } from "@/lib/entitlements";
 import { createScan, ScanInProgressError } from "@/lib/pipeline/create-scan";
 import { runPendingAnswers } from "@/lib/pipeline/run-answers";
-import { bumpCounter, keys, trackingAllowance } from "@/lib/rate-limit";
+import { bumpCounter, keys, trackBlockReason } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
@@ -20,7 +20,6 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/businesses/[id
   const user = await getUser();
   if (!user) return apiError(401, "signed_out", "Sign in first");
   const plan = await getAccessPlan(user);
-  if (plan.plan === "free") return apiError(403, "plan_required", "Tracking needs a paid plan.");
 
   const db = supabaseAdmin();
   const { data: biz } = await db
@@ -31,16 +30,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/businesses/[id
   if (!biz || biz.owner_id !== user.id || biz.is_check) return apiError(404, "not_found", "Business not found");
   if (biz.tracked) return Response.json({ ok: true });
 
-  const { count } = await db.from("businesses").select("id", { count: "exact", head: true })
-    .eq("owner_id", user.id).eq("tracked", true).eq("tracking_paused", false).eq("is_check", false);
-  if ((count ?? 0) >= plan.businessLimit) {
-    return apiError(403, "plan_limit", `Your plan tracks ${plan.businessLimit} business${plan.businessLimit > 1 ? "es" : ""}. Stop tracking one in Profile → Businesses first.`);
-  }
-
-  const allowance = await trackingAllowance(user.id, plan);
-  if (allowance.left <= 0) {
-    return apiError(403, "swap_limit", `You've used this month's ${allowance.swaps} business swaps. You can track another on the 1st.`);
-  }
+  const blocked = await trackBlockReason(user.id, plan);
+  if (blocked) return apiError(403, blocked.code, blocked.message);
 
   const { data: running } = await db.from("scans").select("id").eq("business_id", id).eq("kind", "full").in("status", ["queued", "running"]).limit(1);
   await db.from("businesses").update({ tracked: true, tracking_paused: false, next_scan_at: new Date(Date.now() + WEEK_MS).toISOString() }).eq("id", id);

@@ -6,6 +6,7 @@ import { AnswerItem, CompetitorBars, EngineCounts, engineNames, HowMeasured, Sco
 import { UnlockButton } from "@/components/unlock-modal";
 import { checkScanAccess } from "@/lib/api";
 import { getAccessPlan } from "@/lib/entitlements";
+import { trackBlockReason } from "@/lib/rate-limit";
 import { pluralLabel } from "@/lib/pipeline/categories";
 import { loadBusiness, loadScan } from "@/lib/views";
 
@@ -37,6 +38,9 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
   const siteProblems = biz.siteFacts ? [biz.siteFacts.hasLocalBusinessJsonLd === false, biz.siteFacts.hasFaq === false].filter(Boolean).length : 0;
   const user = access.userId ? { id: access.userId, email: access.userEmail ?? "" } : null;
   const paid = plan && plan.plan !== "free";
+  const trackBlocked = paid && access.userId && biz.ownerId === access.userId && !biz.tracked && !biz.isCheck
+    ? (await trackBlockReason(access.userId, plan))?.message ?? null
+    : null;
 
   return (
     <div className="min-h-dvh bg-page">
@@ -116,7 +120,7 @@ export default async function FreeResults({ params, searchParams }: PageProps<"/
                   <Link href={`/app/b/${biz.id}`} className="btn btn-primary min-h-[52px] px-[26px] text-base">Open the full report →</Link>
                 ) : (
                   <span className="flex flex-wrap items-start gap-3">
-                    <TrackButton businessId={biz.id} />
+                    <TrackButton businessId={biz.id} blocked={trackBlocked} />
                     <OneOffButton businessId={biz.id} note={plan?.admin ? "Admin: unlimited" : "Uses 1 Checker report"} />
                   </span>
                 )

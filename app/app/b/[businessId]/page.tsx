@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OneOffButton, TrackButton } from "@/components/businesses-client";
+import { trackBlockReason } from "@/lib/rate-limit";
 import { FullReport } from "@/components/full-report";
 import { AdminRescan, ReportScanning } from "@/components/report-client";
 import { ScoreTile } from "@/components/report-parts";
@@ -112,7 +113,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             : "Track it for the full report now and a fresh scan every week (uses a business slot), or get the full report once without tracking."}
         </p>
         <div className="mt-4 flex flex-wrap items-start gap-3">
-          {!biz.tracked && !biz.isCheck && <TrackButton businessId={biz.id} />}
+          {!biz.tracked && !biz.isCheck && <TrackButton businessId={biz.id} blocked={(await trackBlockReason(user.id, plan))?.message} />}
           {!biz.tracked && !biz.isCheck && <OneOffButton businessId={biz.id} note={plan.admin ? "Admin: unlimited" : "Uses 1 Checker report"} />}
           <Link href="/app" className="btn">My businesses</Link>
         </div>

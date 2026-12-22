@@ -64,7 +64,7 @@ export function KeepButton({ businessId }: { businessId: string }) {
 }
 
 /** Track a business the user already owns (free check run while on a paid plan). */
-export function TrackButton({ businessId, label = "Start tracking and run the full report", small = false }: { businessId: string; label?: string; small?: boolean }) {
+export function TrackButton({ businessId, label = "Start tracking and run the full report", small = false, blocked }: { businessId: string; label?: string; small?: boolean; blocked?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function TrackButton({ businessId, label = "Start tracking and run the fu
     <span className="flex flex-col gap-2">
       <button
         className={`btn btn-primary ${small ? "btn-sm" : ""}`}
-        disabled={busy}
+        disabled={busy || !!blocked}
         onClick={async () => {
           setBusy(true);
           setError(null);
@@ -87,7 +87,7 @@ export function TrackButton({ businessId, label = "Start tracking and run the fu
       >
         {busy ? "Starting…" : label}
       </button>
-      {error && <span className="text-sm text-muted" role="alert">{error}</span>}
+      {(blocked || error) && <span className="max-w-[300px] text-sm opacity-80" role="alert">{blocked ?? error}</span>}
     </span>
   );
 }
@@ -114,8 +114,8 @@ export function OneOffButton({ businessId, note }: { businessId: string; note?: 
       >
         {busy ? "Starting…" : "Full report once, no tracking"}
       </button>
-      {note && <span className="text-[13px] text-muted">{note}</span>}
-      {error && <span className="text-sm text-muted" role="alert">{error}</span>}
+      {note && <span className="text-[13px] opacity-70">{note}</span>}
+      {error && <span className="max-w-[300px] text-sm opacity-80" role="alert">{error}</span>}
     </span>
   );
 }

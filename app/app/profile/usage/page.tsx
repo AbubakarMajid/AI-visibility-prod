@@ -51,7 +51,6 @@ export default async function Usage() {
             <Meter label="Tracked businesses" used={tracked.count ?? 0} limit={plan.businessLimit} note="Weekly re-scans included." />
             <Meter label="Checker reports" used={checksUsed} limit={unlimited ? null : CHECKS_PER_MONTH[plan.plan]} note={unlimited ? "Unlimited for admins." : "One-off full reports for any website."} />
             <Meter label="Business changes" used={allowance?.used ?? 0} limit={unlimited ? null : allowance?.allowed ?? 0} note={`Starting to track a business: your slots plus ${allowance?.swaps ?? 0} swaps.`} />
-            <Meter label="AI answers read" used={thisMonth.answers} limit={null} note="Every question asked to every AI assistant, across all your scans." />
           </div>
         )}
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-t border-rule pt-5 text-[14px]">
@@ -59,6 +58,7 @@ export default async function Usage() {
           {([["Full report", "First full reports"], ["Re-scan", "Re-scans"], ["Checker report", "Checker scans"], ["Free check", "Free checks"]] as const).map(([t, l]) => (
             <span key={t}><span className="text-muted">{l}</span> <strong className="ml-1">{typeCounts.get(t) ?? 0}</strong></span>
           ))}
+          <span title="Every question asked to every AI assistant, across all your scans."><span className="text-muted">AI answers read</span> <strong className="ml-1">{thisMonth.answers}</strong></span>
         </div>
       </Panel>
 

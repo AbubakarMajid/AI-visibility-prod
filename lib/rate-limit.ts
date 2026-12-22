@@ -51,3 +51,21 @@ export async function trackingAllowance(userId: string, plan: { plan: "free" | "
   const allowed = plan.businessLimit + SWAPS_PER_MONTH[plan.plan];
   return { used, allowed, left: plan.admin ? Infinity : Math.max(0, allowed - used), swaps: SWAPS_PER_MONTH[plan.plan] };
 }
+
+/**
+ * Why this user can't start tracking another business right now, or null if
+ * they can. Shared by the track route and the pages that show the button, so
+ * the reason is visible before the click.
+ */
+export async function trackBlockReason(userId: string, plan: { plan: "free" | "pro" | "agency"; businessLimit: number; admin?: boolean }): Promise<{ code: "plan_required" | "plan_limit" | "swap_limit"; message: string } | null> {
+  if (plan.plan === "free") return { code: "plan_required", message: "Tracking needs a paid plan." };
+  const { count } = await supabaseAdmin().from("businesses").select("id", { count: "exact", head: true })
+    .eq("owner_id", userId).eq("tracked", true).eq("tracking_paused", false).eq("is_check", false);
+  if ((count ?? 0) >= plan.businessLimit) {
+    const n = plan.businessLimit;
+    return { code: "plan_limit", message: `Your plan tracks ${n} business${n === 1 ? "" : "es"}, and ${n === 1 ? "it's" : "they're all"} in use. Stop tracking one in Profile → Businesses to track this one.` };
+  }
+  const allowance = await trackingAllowance(userId, plan);
+  if (allowance.left <= 0) return { code: "swap_limit", message: `You've used this month's ${allowance.swaps} business swaps. You can track another on the 1st.` };
+  return null;
+}

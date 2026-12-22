@@ -23,13 +23,11 @@ export function Meter({ label, used, limit, note }: { label: string; used: numbe
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3 text-[14px]">
         <span className="font-medium">{label}</span>
-        <span className="mono text-[13px]">{used}{limit !== null ? ` / ${limit}` : ""}</span>
+        <span className="mono text-[13px]">{used}{limit !== null ? ` / ${limit}` : " · no limit"}</span>
       </div>
       {limit !== null ? (
         <div className="h-2 rounded-full bg-[#E3E6EC]"><div className={`h-2 rounded-full ${pct >= 100 ? "bg-ink" : "bg-blue"}`} style={{ width: `${Math.max(pct, used > 0 ? 3 : 0)}%` }} /></div>
-      ) : (
-        <div className="h-2 rounded-full bg-tint" />
-      )}
+      ) : null}
       {note && <span className="text-[12px] text-muted">{note}</span>}
     </div>
   );
