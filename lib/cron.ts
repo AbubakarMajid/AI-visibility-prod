@@ -1,6 +1,7 @@
 import "server-only";
 import { sendScanAlert } from "@/lib/alerts";
 import { createScan, ScanInProgressError } from "@/lib/pipeline/create-scan";
+import { ensureListings } from "@/lib/pipeline/listings-run";
 import { runPendingAnswers } from "@/lib/pipeline/run-answers";
 import { adminEmails, env, isAdmin } from "@/lib/env";
 import { pruneLlmCache } from "@/lib/llm";
@@ -128,6 +129,7 @@ export async function runWorker(origin: string, worker: number, hop: number, bud
       return null;
     });
     if (p && (p.status === "done" || p.status === "partial")) {
+      if (left() > 70_000) await recheckListingFixes(scanId).catch((e) => console.error("worker: listing re-check failed", scanId, e));
       const alert = await sendScanAlert(scanId).catch((e) => (console.error("alert failed", scanId, e), "error"));
       done.push({ scan: scanId, status: p.status, alert });
     } else done.push({ scan: scanId, status: p?.status ?? "error" });
@@ -149,4 +151,18 @@ async function ownerIsAdmin(userId: string): Promise<boolean> {
   if (adminEmails().length === 0) return false;
   const { data } = await supabaseAdmin().auth.admin.getUserById(userId);
   return isAdmin(data.user?.email);
+}
+
+/**
+ * Fix tracker: when a business has "get listed" fixes marked done, re-check
+ * listings for the new weekly scan so those fixes can be confirmed. Costs a
+ * listing check (about 2-3 cents) only for businesses that need it.
+ */
+async function recheckListingFixes(scanId: string) {
+  const db = supabaseAdmin();
+  const { data: scan } = await db.from("scans").select("business_id, kind").eq("id", scanId).single();
+  if (!scan || scan.kind !== "full") return;
+  const { count } = await db.from("task_progress").select("task_key", { count: "exact", head: true })
+    .eq("business_id", scan.business_id).eq("status", "done").like("task_key", "listing:%");
+  if (count) await ensureListings(scanId, scan.business_id);
 }

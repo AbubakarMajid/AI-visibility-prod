@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { EngineLogo } from "@/components/brand";
 import { QuestionsEditor } from "@/components/questions-editor";
 import { activeEngines } from "@/lib/engines";
@@ -29,6 +29,8 @@ export default async function QuestionsPage({ params }: PageProps<"/app/b/[busin
     .eq("id", businessId)
     .maybeSingle();
   if (!biz || biz.owner_id !== user.id) notFound();
+  // Tracked businesses edit their questions in the report's Questions tab; this page stays for one-off checks.
+  if (!biz.is_check) redirect(`/app/b/${businessId}?tab=questions`);
 
   const [plan, current, suggested, last, rescansToday] = await Promise.all([
     accessPlanFor(user.id, user.email),

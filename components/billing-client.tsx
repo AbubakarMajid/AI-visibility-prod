@@ -124,7 +124,7 @@ export function AlertToggles({ initial }: { initial: Alerts }) {
   }
   const rows: [keyof Alerts, string][] = [
     ["alert_score_drop", "Email me when my score drops"],
-    ["alert_new_competitor", "Email me when a new competitor appears"],
+    ["alert_new_competitor", "Email me when a new competitor appears, or a competitor I watch overtakes me or jumps 10+ points"],
     ["alert_weekly_summary", "Weekly summary, even when nothing changed"],
   ];
   return (

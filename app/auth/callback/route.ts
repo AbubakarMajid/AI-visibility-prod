@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const next = safeNext(url.searchParams.get("next"));
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? url.origin;
+  // Stay on the address the person signed in from: the session cookie is set for this host.
+  const origin = url.origin;
 
   // Google sends people back with ?error=… when they cancel or the provider fails.
   if (url.searchParams.get("error")) return NextResponse.redirect(`${origin}/login?error=oauth&next=${encodeURIComponent(next)}`);

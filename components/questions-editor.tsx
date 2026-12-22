@@ -19,6 +19,8 @@ export function QuestionsEditor({
   isCustom,
   rescansLeft,
   engines,
+  startEditing = false,
+  onCancel,
 }: {
   businessId: string;
   editable: boolean;
@@ -27,9 +29,11 @@ export function QuestionsEditor({
   isCustom: boolean;
   rescansLeft: number;
   engines: Engine[];
+  startEditing?: boolean;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(questions.map((x) => x.q));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -47,6 +51,7 @@ export function QuestionsEditor({
     if (!res.ok) return setErr(json.error?.message ?? "Couldn't save your questions.");
     if (json.unchanged) {
       setEditing(false);
+      onCancel?.();
       return;
     }
     router.push(`/app/b/${businessId}`);
@@ -129,7 +134,7 @@ export function QuestionsEditor({
         >
           {busy ? "Saving…" : "Save and re-scan now"}
         </button>
-        <button className="btn" disabled={busy} onClick={() => { setDraft(questions.map((x) => x.q)); setEditing(false); setErr(null); }}>Cancel</button>
+        <button className="btn" disabled={busy} onClick={() => { setDraft(questions.map((x) => x.q)); setEditing(false); setErr(null); onCancel?.(); }}>Cancel</button>
       </div>
     </section>
   );

@@ -8,6 +8,9 @@ import { categoryLabel } from "@/lib/pipeline/categories";
 import { computeScore, type ScoreLabel, scoreLabel } from "@/lib/pipeline/score";
 import type { SiteCheck } from "@/lib/pipeline/site-rules";
 import type { Task } from "@/lib/pipeline/tasks";
+import { buildCompetitorWatch } from "@/lib/competitor-watch";
+import { buildFixList, type LatestEvidence, type Progress } from "@/lib/fix-tracker";
+import { buildQuestionHistory } from "@/lib/question-history";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type AnswerView = {
@@ -240,4 +243,127 @@ export async function scoreHistory(businessId: string, n = 8) {
 export async function latestFreeScore(businessId: string): Promise<number | null> {
   const { data } = await supabaseAdmin().from("scans").select("score").eq("business_id", businessId).eq("kind", "free").in("status", ["done", "partial"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
   return data?.score ?? null;
+}
+
+/** Question-level history for the last N weekly full scans (no answer text, no AI calls). */
+export async function loadQuestionHistory(biz: Pick<BusinessView, "id" | "name" | "aliases" | "domain">, n = 8) {
+  const db = supabaseAdmin();
+  const { data: scans } = await db
+    .from("scans")
+    .select("id, created_at")
+    .eq("business_id", biz.id)
+    .eq("kind", "full")
+    .in("status", ["done", "partial"])
+    .order("created_at", { ascending: false })
+    .limit(n);
+  const list = (scans ?? []).map((s) => ({ id: s.id as string, at: s.created_at as string }));
+  if (!list.length) return buildQuestionHistory([], [], { name: biz.name, aliases: biz.aliases, domain: biz.domain });
+  const { data: rows } = await db
+    .from("answers")
+    .select("scan_id, engine, question, question_no, status, mentioned, linked, rank, businesses")
+    .in("scan_id", list.map((s) => s.id));
+  const answers = (rows ?? []).map((r) => ({
+    scanId: r.scan_id as string,
+    engine: r.engine as string,
+    question: r.question as string,
+    questionNo: r.question_no as number,
+    status: r.status as string,
+    mentioned: r.mentioned as boolean | null,
+    linked: r.linked as boolean | null,
+    rank: r.rank as number | null,
+    businesses: (r.businesses ?? []) as { name: string; domain?: string | null }[],
+  }));
+  return buildQuestionHistory(list, answers, { name: biz.name, aliases: biz.aliases, domain: biz.domain });
+}
+
+/** Competitor watch for a tracked business: watched list, weekly scores and suggestions to add. */
+export async function loadCompetitorWatch(biz: Pick<BusinessView, "id" | "name" | "aliases">, n = 8) {
+  const db = supabaseAdmin();
+  const [{ data: watched }, { data: scans }] = await Promise.all([
+    db.from("watched_competitors").select("id, name, domain").eq("business_id", biz.id).order("created_at"),
+    db.from("scans").select("id, created_at").eq("business_id", biz.id).eq("kind", "full").in("status", ["done", "partial"]).order("created_at", { ascending: false }).limit(n),
+  ]);
+  const list = (scans ?? []).map((s) => ({ id: s.id as string, at: s.created_at as string }));
+  const watch = (watched ?? []).map((w) => ({ id: w.id as string, name: w.name as string, domain: (w.domain as string | null) ?? null }));
+  if (!list.length) return { watched: watch, result: buildCompetitorWatch([], [], watch), suggestions: [] as { name: string; domain: string | null; count: number }[] };
+
+  const latestId = list[0].id;
+  const [{ data: rows }, { data: comps }] = await Promise.all([
+    watch.length
+      ? db.from("answers").select("scan_id, engine, question, status, mentioned, linked, rank, businesses, citations").in("scan_id", list.map((s) => s.id))
+      : db.from("answers").select("scan_id, engine, question, status, mentioned, linked, rank, businesses, citations").eq("scan_id", latestId),
+    db.from("scan_competitors").select("name, domain, count").eq("scan_id", latestId).order("count", { ascending: false }).limit(12),
+  ]);
+  const answers = (rows ?? []).map((r) => ({
+    scanId: r.scan_id as string,
+    engine: r.engine as string,
+    question: r.question as string,
+    status: r.status as string,
+    mentioned: r.mentioned as boolean | null,
+    linked: r.linked as boolean | null,
+    rank: r.rank as number | null,
+    businesses: (r.businesses ?? []) as { name: string; domain?: string | null }[],
+    citations: (r.citations ?? []) as { url: string; domain?: string | null }[],
+  }));
+  const taken = new Set([biz.name, ...biz.aliases, ...watch.map((w) => w.name)].map((x) => x.toLowerCase()));
+  const suggestions = (comps ?? [])
+    .filter((c) => !taken.has((c.name as string).toLowerCase()))
+    .slice(0, 6)
+    .map((c) => ({ name: c.name as string, domain: (c.domain as string | null) ?? null, count: c.count as number }));
+  return { watched: watch, result: buildCompetitorWatch(watch.length ? list : [list[0]], answers, watch), suggestions };
+}
+
+/** Fix tracker: the running fix list for a business, with this week's checks of done fixes. */
+export async function loadFixes(businessId: string, n = 8) {
+  const db = supabaseAdmin();
+  const [{ data: scans }, { data: progress }] = await Promise.all([
+    db.from("scans").select("id, created_at, score").eq("business_id", businessId).eq("kind", "full").in("status", ["done", "partial"]).order("created_at", { ascending: false }).limit(n),
+    db.from("task_progress").select("task_key, status, done_at, started_at, score_at_done").eq("business_id", businessId),
+  ]);
+  const list = scans ?? [];
+  if (!list.length) return { fixes: buildFixList([], [], null), latestScore: null as number | null };
+  const latest = list[0];
+  const [{ data: reports }, { data: sources }, { data: named }] = await Promise.all([
+    db.from("reports").select("scan_id, tasks, site_checks, listings").in("scan_id", list.map((s) => s.id)),
+    db.from("scan_sources").select("domain, lists_you, top_url").eq("scan_id", latest.id),
+    db.from("answers").select("citations").eq("scan_id", latest.id).eq("status", "done").eq("mentioned", true),
+  ]);
+  const at = new Map(list.map((s) => [s.id as string, s.created_at as string]));
+  const latestReport = (reports ?? []).find((r) => r.scan_id === latest.id);
+  const listings = latestReport?.listings as Listings | null | undefined;
+  const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return null; } };
+  const evidence: LatestEvidence = {
+    scanAt: latest.created_at as string,
+    score: latest.score as number | null,
+    siteChecks: ((latestReport?.site_checks ?? []) as SiteCheck[]).map((c) => ({ key: c.key, status: c.status })),
+    listings: listings ? [...listings.foundation, ...listings.nicheSites].map((l) => ({ key: l.key, state: l.state, url: l.url, name: l.name })) : null,
+    sources: (sources ?? []).map((s) => ({ domain: s.domain as string, listsYou: s.lists_you as boolean | null, topUrl: s.top_url as string | null })),
+    citedWhenNamed: [...new Set((named ?? []).flatMap((a) => ((a.citations ?? []) as { url: string; domain?: string | null }[]).map((c) => c.domain || hostOf(c.url))).filter((d): d is string => !!d))],
+  };
+  const fixes = buildFixList(
+    (reports ?? []).map((r) => ({ at: at.get(r.scan_id as string)!, tasks: (r.tasks ?? []) as Task[] })),
+    (progress ?? []) as Progress[],
+    evidence,
+  );
+  return { fixes, latestScore: latest.score as number | null };
+}
+
+/** Score history (last 8 weekly scans) with chart markers: fixes marked done, and weeks the questions changed. */
+export async function loadTrend(businessId: string, n = 8) {
+  const db = supabaseAdmin();
+  const [{ data: scans }, { data: tp }] = await Promise.all([
+    db.from("scans").select("score, created_at, questions_hash, reports(changes)").eq("business_id", businessId).eq("kind", "full").in("status", ["done", "partial"]).order("created_at", { ascending: false }).limit(n),
+    db.from("task_progress").select("task_key, done_at").eq("business_id", businessId).eq("status", "done"),
+  ]);
+  const hist = (scans ?? []).reverse();
+  const markers: { at: string; label: string }[] = (tp ?? [])
+    .filter((t) => t.done_at && (t.task_key.startsWith("source:") || t.task_key.startsWith("listing:")))
+    .map((t) => ({ at: t.done_at as string, label: `Listed on ${(t.task_key as string).slice((t.task_key as string).lastIndexOf(":") + 1)}` }));
+  hist.forEach((s, i) => {
+    if (i > 0 && s.questions_hash && hist[i - 1].questions_hash && s.questions_hash !== hist[i - 1].questions_hash) markers.push({ at: s.created_at as string, label: "Questions changed" });
+  });
+  // Read fresh with the trend (not from the cached report), so it always matches the chart.
+  const rep = hist.at(-1)?.reports as { changes: unknown } | { changes: unknown }[] | null | undefined;
+  const changes = ((Array.isArray(rep) ? rep[0] : rep)?.changes as Changes | null) ?? null;
+  return { points: hist.map((s) => ({ score: (s.score as number | null) ?? 0, at: s.created_at as string })), markers, changes };
 }

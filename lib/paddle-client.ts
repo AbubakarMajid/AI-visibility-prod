@@ -34,7 +34,7 @@ export async function openCheckout(opts: {
   const paddle = await getPaddle();
   if (!paddle) throw new Error("Paddle didn't load");
   listener = opts.onEvent ?? null;
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
+  const site = window.location.origin;
   paddle.Checkout.open({
     items: [{ priceId: PRICES[opts.price], quantity: 1 }],
     customer: { email: opts.email },

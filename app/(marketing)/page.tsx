@@ -55,7 +55,7 @@ export default function Landing() {
           <p className="rise m-0 max-w-[600px] text-[17px] leading-normal text-muted [animation-delay:.16s] sm:text-[20px]">
             Enter your website and city. See who AI recommends instead of you, and the five fixes that change it.
           </p>
-          <div className="rise relative z-30 w-full max-w-[740px] [animation-delay:.24s]">
+          <div className="rise relative z-30 w-full max-w-[840px] [animation-delay:.24s]">
             <ScanForm />
           </div>
           <div className="rise flex flex-wrap justify-center gap-2.5 text-[14px] [animation-delay:.3s]">

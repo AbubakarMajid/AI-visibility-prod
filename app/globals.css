@@ -81,7 +81,10 @@
 .pill-go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: none; border-radius: 999px; background: #3452FF; color: #fff; font-weight: 600; white-space: nowrap; cursor: pointer; border: 0; transition: background-color .15s; }
 .pill-go:hover { background: #2238D9; }
 .pill-go:disabled { opacity: .6; cursor: default; }
-@media (max-width: 700px) {
+/* Stack by the form's own width, not the screen's: side by side only when
+   both fields have room for their full placeholder. */
+.pill-wrap { container-type: inline-size; }
+@container (max-width: 779px) {
   .pill-form { flex-direction: column; align-items: stretch; border-radius: 28px; gap: 4px; }
   .pill-form .pill-sep { display: none; }
   .pill-go { width: 100%; }

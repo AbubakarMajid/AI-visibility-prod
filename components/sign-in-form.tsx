@@ -8,7 +8,8 @@ export function SignInForm({ next, cta = "Email me a sign-in link" }: { next: st
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
-  const redirectTo = () => `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+  // Back to the address the person is on (localhost, a preview or the live site); Supabase only allows listed redirect URLs.
+  const redirectTo = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   async function sendLink(e?: React.FormEvent) {
     e?.preventDefault();

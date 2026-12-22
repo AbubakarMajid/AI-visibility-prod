@@ -1,14 +1,17 @@
 /** Weekly score history, server-rendered SVG. Markers are tasks ticked between scans. */
 export function ScoreChart({ points, markers }: { points: { score: number; at: string }[]; markers: { at: string; label: string }[] }) {
-  const W = 640, H = 220, L = 36, R = 24, T = 16, B = 30;
+  const W = 640, H = 220, L = 36, R = 24, T = 28, B = 30;
   if (points.length === 0) return <p className="m-0 text-sm text-muted">The first point appears when the first full check finishes.</p>;
-  const max = Math.max(40, Math.ceil(Math.max(...points.map((p) => p.score)) / 10) * 10);
+  // Always leave a band above the highest score so its label fits.
+  const max = Math.min(100, Math.max(40, Math.floor(Math.max(...points.map((p) => p.score)) / 10) * 10 + 10));
   const t0 = new Date(points[0].at).getTime();
   const t1 = new Date(points[points.length - 1].at).getTime();
   const span = Math.max(t1 - t0, 1);
   const x = (at: string) => (points.length === 1 ? (L + W - R) / 2 : L + ((new Date(at).getTime() - t0) / span) * (W - L - R));
   const y = (s: number) => T + (1 - s / max) * (H - T - B);
-  const ticks = [0, max / 4, max / 2, (3 * max) / 4, max].map(Math.round);
+  // Round steps: 10s up to 60, then 20s where they divide evenly.
+  const step = max <= 60 ? 10 : max % 20 === 0 ? 20 : 10;
+  const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
   const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const last = points[points.length - 1];
   const label = `Score history: ${points.map((p) => `${fmt(p.at)} ${p.score}`).join(", ")}`;

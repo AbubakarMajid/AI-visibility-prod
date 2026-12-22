@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { AddBusinessToggle, KeepButton } from "@/components/businesses-client";
+import { AddBusinessCard, KeepButton } from "@/components/businesses-client";
 import { EmptyState, type FreeCheck } from "@/components/empty-dashboard";
-import { ScoreChart, Sparkline } from "@/components/score-chart";
+import { ScoreRing, StatTile, ThisWeek, TrendArea, icons, type FeedItem } from "@/components/dashboard-bits";
 import { ConfirmingPayment } from "@/components/confirming-payment";
 import { accessPlanFor, profileNameFor } from "@/lib/request-cache";
 import { businessMeta } from "@/lib/pipeline/categories";
-import { FULL_QUESTIONS } from "@/lib/pipeline/questions";
 import type { Changes } from "@/lib/pipeline/diff";
 import { isAdmin } from "@/lib/env";
 import { CHECKS_PER_MONTH, getCounter, keys } from "@/lib/rate-limit";
@@ -44,8 +43,11 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   const fullDone = (bid: string) => scans.filter((s) => s.business_id === bid && s.kind === "full" && ["done", "partial"].includes(s.status)).slice(-8);
 
   // Show the paid/tracked ones in the table; free checks are listed below.
-  const tracked = all.filter((b) => b.tracked || fullDone(b.id).length > 0);
-  const freeOnly = all.filter((b) => !tracked.includes(b));
+  // Cards show businesses on weekly tracking (paused ones too). Stopped or
+  // replaced ones keep their history in Profile → Businesses.
+  const tracked = all.filter((b) => b.tracked);
+  const stopped = all.filter((b) => !b.tracked && fullDone(b.id).length > 0);
+  const freeOnly = all.filter((b) => !b.tracked && fullDone(b.id).length === 0);
   const paused = tracked.filter((b) => b.tracked && b.tracking_paused);
   const activeCount = tracked.filter((b) => b.tracked && !b.tracking_paused).length;
   const canAdd = plan.plan !== "free" && tracked.filter((b) => b.tracked).length < plan.businessLimit;
@@ -55,32 +57,37 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   const checksUsed = checksLimit > 0 ? checksUsedRaw : 0;
   const admin = isAdmin(user.email);
 
-  // Chart: the first tracked business with history.
-  const featured = tracked.find((b) => fullDone(b.id).length > 0) ?? null;
-
-  // Round 2, both at once: latest reports and the featured business's task progress.
-  const [{ data: reports }, { data: tp }] = await Promise.all([
+  // Round 2, both at once: latest reports and fix progress for the cards.
+  const trackedIds = tracked.map((b) => b.id);
+  const [{ data: reports }, { data: tp }, { count: watching }] = await Promise.all([
     latestIds.length ? db.from("reports").select("scan_id, changes, tasks").in("scan_id", latestIds) : Promise.resolve({ data: [] as { scan_id: string; changes: unknown; tasks: unknown }[] }),
-    featured ? db.from("task_progress").select("task_key, done_at").eq("business_id", featured.id) : Promise.resolve({ data: [] as { task_key: string; done_at: string }[] }),
+    trackedIds.length ? db.from("task_progress").select("business_id, task_key").in("business_id", trackedIds).in("status", ["done", "skipped"]) : Promise.resolve({ data: [] as { business_id: string; task_key: string }[] }),
+    trackedIds.length ? db.from("watched_competitors").select("id", { count: "exact", head: true }).in("business_id", trackedIds) : Promise.resolve({ count: 0 }),
   ]);
   const reportFor = (bid: string) => reports?.find((r) => r.scan_id === fullDone(bid).at(-1)?.id);
+  const fixesLeft = (bid: string) => {
+    const handled = new Set((tp ?? []).filter((t) => t.business_id === bid).map((t) => t.task_key));
+    return ((reportFor(bid)?.tasks ?? []) as { key: string }[]).filter((t) => !handled.has(t.key)).length;
+  };
 
-  let markers: { at: string; label: string }[] = [];
-  let featuredTasksLeft: { left: number; total: number } | null = null;
-  if (featured) {
-    markers = (tp ?? [])
-      .filter((t) => t.task_key.startsWith("source:"))
-      .map((t) => ({ at: t.done_at, label: `Listed on ${t.task_key.slice(7)}` }));
-    // Mark the scan where the questions changed, so a jump isn't read as progress.
-    const hist = fullDone(featured.id);
-    hist.forEach((s, i) => {
-      if (i > 0 && s.questions_hash && hist[i - 1].questions_hash && s.questions_hash !== hist[i - 1].questions_hash) markers.push({ at: s.created_at, label: "Questions changed" });
-    });
-    const tasks = (reportFor(featured.id)?.tasks ?? []) as { key: string }[];
-    const doneKeys = new Set((tp ?? []).map((t) => t.task_key));
-    featuredTasksLeft = { left: tasks.filter((t) => !doneKeys.has(t.key)).length, total: tasks.length };
-  }
-  const featuredChanges = featured ? (reportFor(featured.id)?.changes as Changes | null) : null;
+  // Summary strip and "This week" feed, from data already loaded.
+  const scored = tracked.map((b) => fullDone(b.id).at(-1)?.score).filter((v): v is number => v != null);
+  const avg = scored.length ? Math.round(scored.reduce((a, v) => a + v, 0) / scored.length) : null;
+  const deltas = tracked.map((b) => (reportFor(b.id)?.changes as Changes | null)?.score_delta).filter((v): v is number => v != null);
+  const avgDelta = deltas.length ? Math.round(deltas.reduce((a, v) => a + v, 0) / deltas.length) : null;
+  const totalFixes = tracked.reduce((a, b) => a + fixesLeft(b.id), 0);
+  const soonest = tracked.filter((b) => b.tracked && !b.tracking_paused && b.next_scan_at).map((b) => b.next_scan_at!).sort()[0] ?? null;
+  const feed: FeedItem[] = tracked.flatMap((b) => {
+    const ch = reportFor(b.id)?.changes as Changes | null;
+    if (!ch || ch.previous_score == null) return [];
+    const href = `/app/b/${b.id}`, who = b.name, out: FeedItem[] = [];
+    const d = ch.score_delta ?? 0;
+    if (d) out.push({ tone: d > 0 ? "up" : "down", text: <>Score {d > 0 ? "up" : "down"} {Math.abs(d)} points to <strong>{ch.previous_score + d}</strong></>, who, href });
+    for (const g of ch.gained.slice(0, 2)) out.push({ tone: "up", text: <>Newly named for “{g.question}”</>, who, href: `${href}?tab=questions` });
+    for (const l of ch.lost.slice(0, 1)) out.push({ tone: "down", text: <>No longer named for “{l.question}”</>, who, href: `${href}?tab=questions` });
+    if (ch.new_competitors.length) out.push({ tone: "info", text: <>New competitor: {ch.new_competitors[0]}{ch.new_competitors.length > 1 && ` +${ch.new_competitors.length - 1} more`}</>, who, href: `${href}?tab=competitors` });
+    return out;
+  }).slice(0, 6);
 
   if (sp.paid === "1" && plan.plan === "free") {
     return <main className="mx-auto max-w-[640px] px-4 pt-16"><div className="card p-6"><ConfirmingPayment /></div></main>;
@@ -98,7 +105,8 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   }
 
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pb-20 pt-10 sm:px-8">
+    <main className="relative isolate mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pb-20 pt-10 sm:px-8">
+      <div className="grid-bg pointer-events-none absolute inset-x-0 top-0 -z-10 h-[340px] opacity-70" aria-hidden />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="m-0 text-[36px] font-semibold tracking-[-.04em] sm:text-[44px]">My businesses</h1>
@@ -107,8 +115,16 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
             {(checksLimit > 0 || admin) && <> · Extra checks: <strong className="text-ink">{admin ? "unlimited" : `${Math.max(0, checksLimit - checksUsed)} of ${checksLimit}`}</strong> left this month · <Link href="/app/check">Checker →</Link></>}
           </p>
         </div>
-        {canAdd && <AddBusinessToggle />}
       </div>
+
+      {tracked.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile icon={icons.score} label={tracked.length > 1 ? "Average score" : "Visibility score"} value={avg ?? "–"} note={avgDelta ? `${avgDelta > 0 ? "↑" : "↓"} ${Math.abs(avgDelta)}` : undefined} />
+          <StatTile icon={icons.fixes} label="Fixes to do" value={totalFixes} />
+          <StatTile icon={icons.eye} label="Competitors watched" value={watching ?? 0} />
+          <StatTile icon={icons.clock} label="Next scan" value={soonest ? day(soonest) : "–"} />
+        </div>
+      )}
 
       {plan.status === "past_due" && (
         <div className="rounded-[18px] border-2 border-ink bg-white px-4 py-3 text-[15px]"><strong>× Your last payment didn’t go through.</strong> Your reports stay open while Paddle retries. <Link href="/app/profile/billing">Update your card →</Link></div>
@@ -129,69 +145,47 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
         </section>
       )}
 
-      {tracked.length > 0 && (
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-left text-[14px]">
-            <thead>
-              <tr className="eyebrow text-[11px]">
-                {["Business", "Score", "Last 8 weeks", "Since last week", "Next scan", ""].map((h) => <th key={h} className="px-5 py-3.5 font-normal">{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {tracked.map((b) => {
-                const hist = fullDone(b.id);
-                const ch = reportFor(b.id)?.changes as Changes | null;
-                const running = scans.some((s) => s.business_id === b.id && s.kind === "full" && ["queued", "running"].includes(s.status));
-                return (
-                  <tr key={b.id} className="border-t border-rule">
-                    <td className="px-5 py-4"><strong className="block">{b.name}</strong><span className="text-[13px] text-muted">{businessMeta(b)}</span></td>
-                    <td className="px-5 py-4 text-[26px] font-semibold tracking-[-.03em]">{hist.at(-1)?.score ?? "–"}</td>
-                    <td className="px-5 py-4"><Sparkline values={hist.map((s) => s.score ?? 0)} />{hist.length < 3 && hist[0] && <span className="block text-[11px] text-muted">Tracking since {short(hist[0].created_at)}</span>}</td>
-                    <td className="px-5 py-4"><ChangeCell ch={ch} running={running} /></td>
-                    <td className="mono px-5 py-4 text-[13px]">{!b.tracked ? "Stopped" : b.tracking_paused ? "Paused" : day(b.next_scan_at)}</td>
-                    <td className="px-5 py-4 text-right">
-                      <span className="flex flex-col items-end gap-1">
-                        <Link href={`/app/b/${b.id}`} className="whitespace-nowrap font-medium no-underline">Open report →</Link>
-                        <Link href={`/app/b/${b.id}/questions`} className="whitespace-nowrap text-[13px] text-muted no-underline hover:text-ink">Questions ({Array.isArray(b.custom_questions) ? b.custom_questions.length : FULL_QUESTIONS})</Link>
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_300px]">
+      <div className="grid gap-5 sm:grid-cols-2">
+        {tracked.map((b) => {
+          const hist = fullDone(b.id);
+          const ch = reportFor(b.id)?.changes as Changes | null;
+          const running = scans.some((s) => s.business_id === b.id && s.kind === "full" && ["queued", "running"].includes(s.status));
+          const left = fixesLeft(b.id);
+          return (
+            <Link key={b.id} href={`/app/b/${b.id}`} className="card group flex flex-col gap-4 p-5 text-ink no-underline transition-shadow hover:shadow-[0_6px_24px_rgba(11,13,18,.08)] sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <strong className="block truncate text-[18px] tracking-[-.02em]">{b.name}</strong>
+                  <span className="block truncate text-[13px] text-muted">{businessMeta(b)}</span>
+                </div>
+                <span className="text-muted transition-transform group-hover:translate-x-0.5" aria-hidden>→</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <ScoreRing score={hist.at(-1)?.score ?? null} />
+                <TrendArea points={hist.map((s) => ({ score: s.score ?? 0, at: s.created_at }))} />
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[12px]">
+                <ChangePill ch={ch} running={running} />
+                {left > 0 && <span className="rounded-full bg-[#F2F4F7] px-2.5 py-1 font-semibold">{left} fix{left === 1 ? "" : "es"} to do</span>}
+                {ch?.new_competitors.length ? <span className="pill-no">New competitor</span> : null}
+              </div>
+              <div className="mono mt-auto border-t border-rule pt-3 text-[12px] text-muted">
+                {b.tracking_paused ? "Weekly scans paused" : `Next scan ${day(b.next_scan_at)}`}
+                {hist[0] && hist.length < 3 && <> · since {short(hist[0].created_at)}</>}
+              </div>
+            </Link>
+          );
+        })}
+        {plan.plan !== "free" && <AddBusinessCard canAdd={canAdd} used={activeCount} limit={plan.businessLimit} />}
+      </div>
+      <ThisWeek items={feed} />
+      </div>
 
-      {featured && (
-        <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
-          <section className="card p-5 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="m-0 text-[22px] font-semibold tracking-[-.03em]">{featured.name} · score history</h2>
-              <span className="eyebrow text-[11px]">Weekly · 20 answers per scan</span>
-            </div>
-            <ScoreChart points={fullDone(featured.id).map((s) => ({ score: s.score ?? 0, at: s.created_at }))} markers={markers} />
-            <p className="mb-0 mt-3 text-[13px] text-muted">Fixes usually take a few weeks to show up in AI answers. Scores move a few points between scans even when nothing changed.</p>
-          </section>
-          <section>
-            <div className="eyebrow mb-3 text-[11px]">What changed{fullDone(featured.id).length > 1 ? ` since ${short(fullDone(featured.id).at(-2)!.created_at)}` : ""}</div>
-            <div className="card overflow-hidden">
-              {featuredChanges?.previous_score != null ? (
-                <>
-                  {featuredChanges.gained.slice(0, 3).map((g) => <Item key={"g" + g.question + g.engine}><span className="font-semibold text-blue">✓ Gained</span> a mention: “{g.question}” on {eng(g.engine)}</Item>)}
-                  {featuredChanges.lost.slice(0, 2).map((g) => <Item key={"l" + g.question + g.engine}><strong>Lost</strong> a mention: “{g.question}” on {eng(g.engine)}</Item>)}
-                  {featuredChanges.new_competitors.map((c) => <Item key={"c" + c}><strong>× New competitor:</strong> {c} is now in the top 5</Item>)}
-                  {!featuredChanges.gained.length && !featuredChanges.lost.length && !featuredChanges.new_competitors.length && <Item>No change in which questions name you.</Item>}
-                </>
-              ) : (
-                <Item>Changes appear after the second weekly check.</Item>
-              )}
-              {featuredTasksLeft && featuredTasksLeft.left > 0 && (
-                <Item><strong>! {featuredTasksLeft.left} of {featuredTasksLeft.total}</strong> tasks this week still to do · <Link href={`/app/b/${featured.id}`}>Open plan</Link></Item>
-              )}
-            </div>
-          </section>
-        </div>
+      {stopped.length > 0 && (
+        <p className="m-0 text-[13px] text-muted">
+          {stopped.length} {stopped.length === 1 ? "business is" : "businesses are"} no longer tracked: {stopped.map((b) => b.name).join(", ")}. Their reports are in <Link href="/app/profile/businesses">Profile → Businesses</Link>.
+        </p>
       )}
 
       {freeOnly.length > 0 && (
@@ -212,18 +206,10 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   );
 }
 
-function ChangeCell({ ch, running }: { ch: Changes | null; running: boolean }) {
-  if (running) return <span className="text-muted">Checking now…</span>;
-  if (!ch || ch.previous_score == null) return <span className="text-muted">First week</span>;
+function ChangePill({ ch, running }: { ch: Changes | null; running: boolean }) {
+  if (running) return <span className="rounded-full bg-tint px-2.5 py-1 font-semibold text-blue">Checking now…</span>;
+  if (!ch || ch.previous_score == null) return <span className="rounded-full bg-[#F2F4F7] px-2.5 py-1 text-muted">First week</span>;
   const d = ch.score_delta ?? 0;
-  const bits: string[] = [];
-  if (ch.gained.length) bits.push(`gained ${ch.gained.length} mention${ch.gained.length > 1 ? "s" : ""}`);
-  if (ch.new_competitors.length) bits.push("new competitor");
-  if (!d && !bits.length) return <span className="text-muted">No change</span>;
-  return <span className={d > 0 ? "font-medium text-blue" : "font-medium"}>{d > 0 ? "↑" : d < 0 ? "↓" : "→"} {Math.abs(d)}{bits.length ? ` · ${bits.join(" · ")}` : ""}</span>;
+  if (!d) return <span className="rounded-full bg-[#F2F4F7] px-2.5 py-1 text-muted">No change this week</span>;
+  return <span className={`rounded-full px-2.5 py-1 font-semibold ${d > 0 ? "bg-tint text-blue" : "bg-ink text-white"}`}>{d > 0 ? "↑" : "↓"} {Math.abs(d)} this week</span>;
 }
-
-function Item({ children }: { children: React.ReactNode }) {
-  return <div className="border-b border-rule px-4 py-3.5 text-[14px] leading-snug last:border-0">{children}</div>;
-}
-const eng = (e: string) => (e === "chatgpt" ? "ChatGPT" : "Gemini");

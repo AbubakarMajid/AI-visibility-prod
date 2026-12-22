@@ -47,3 +47,6 @@ export async function getAccessPlan(user: { id: string; email?: string | null })
     admin: true,
   };
 }
+
+/** Competitors you can watch per tracked business. */
+export const WATCH_LIMIT: Record<Plan, number> = { free: 0, pro: 3, agency: 5 };

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OneOffButton, TrackButton } from "@/components/businesses-client";
-import { trackBlockReason } from "@/lib/rate-limit";
 import { FullReport } from "@/components/full-report";
 import { AdminRescan, ReportScanning } from "@/components/report-client";
 import { ScoreTile } from "@/components/report-parts";
@@ -13,7 +12,16 @@ import { accessPlanFor } from "@/lib/request-cache";
 import { isAdmin } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
-import { latestFreeScore, latestFullScans, loadBusiness, loadReportExtras, loadScan } from "@/lib/views";
+import { latestFreeScore, latestFullScans, loadBusiness, loadCompetitorWatch, loadFixes, loadQuestionHistory, loadReportExtras, loadScan, loadTrend } from "@/lib/views";
+import { QuestionsTab } from "@/components/questions-tab";
+import { activeEngines } from "@/lib/engines";
+import { questionsFor } from "@/lib/pipeline/create-scan";
+import { CustomQuestions } from "@/lib/pipeline/questions";
+import { getCounter, keys, QUESTION_RESCANS_PER_DAY, trackBlockReason } from "@/lib/rate-limit";
+import { CompetitorWatchPanel } from "@/components/competitor-watch";
+import { FixTracker } from "@/components/fix-tracker";
+import { TrendSection } from "@/components/trend-section";
+import { WATCH_LIMIT } from "@/lib/entitlements";
 
 export const metadata = { title: "Full report · Shortlisted" };
 
@@ -30,7 +38,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     accessPlanFor(user.id, user.email),
     latestFullScans(businessId),
     latestFreeScore(businessId),
-    supabaseAdmin().from("task_progress").select("task_key").eq("business_id", businessId),
+    supabaseAdmin().from("task_progress").select("task_key").eq("business_id", businessId).eq("status", "done"),
     supabaseAdmin().from("scans").select("id").eq("business_id", businessId).eq("kind", "free").order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!biz || biz.ownerId !== user.id) notFound();
@@ -41,7 +49,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Link href={biz.isCheck ? "/app/check" : "/app"} className="text-sm text-muted no-underline hover:text-ink">← {biz.isCheck ? "Checker" : "My businesses"}</Link>
       <span className="flex flex-wrap items-center gap-3">
-        <Link href={`/app/b/${businessId}/questions`} className="btn btn-sm">{biz.isCheck ? "View questions" : "View & edit questions"}</Link>
+        {biz.isCheck && <Link href={`/app/b/${businessId}/questions`} className="btn btn-sm">View questions</Link>}
         {admin && paid && <AdminRescan businessId={businessId} running={!!scans.inFlight} />}
       </span>
     </div>
@@ -121,7 +129,82 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     );
   }
 
-  const [scan, extras] = await Promise.all([loadScan(scans.finished.id), loadReportExtras(scans.finished.id)]);
+  const showTabs = !biz.isCheck;
+  const tab: Tab = showTabs && (sp.tab === "questions" || sp.tab === "competitors" || sp.tab === "fixes") ? sp.tab : "overview";
+  const statusBanner = biz.isCheck ? (
+    <OneOff />
+  ) : biz.trackingPaused ? (
+    <div className="rounded-[18px] border-2 border-ink bg-white px-4 py-3 text-[15px]">
+      <strong>Weekly scans are paused.</strong> Your plan tracks fewer businesses than you have. <Link href="/app">Choose which to keep →</Link>
+    </div>
+  ) : (
+    <Unlocked next={biz.tracked ? fmtDay(biz.nextScanAt) : null} />
+  );
+  const tabs = showTabs ? <Tabs businessId={businessId} active={tab} /> : null;
+
+  if (tab === "questions") {
+    const db = supabaseAdmin();
+    const [history, raw, rescansToday] = await Promise.all([
+      loadQuestionHistory(biz),
+      db.from("businesses").select("id, name, category, city, region, country, services, domain, custom_questions").eq("id", biz.id).single(),
+      getCounter(keys.questionRescans(biz.id)),
+    ]);
+    const [current, suggested] = await Promise.all([questionsFor(raw.data!, "full"), questionsFor({ ...raw.data!, custom_questions: null }, "full")]);
+    const latest = new Map(history.rows.map((r) => [`${r.engine}|${r.question.trim().toLowerCase()}`, r]));
+    const engines = activeEngines();
+    return wrap(
+      <>
+        {statusBanner}
+        {tabs}
+        <QuestionsTab
+          businessId={biz.id}
+          rows={history.rows}
+          summary={history.summary}
+          editable={paid}
+          questions={current.questions.map((q) => ({
+            q,
+            results: engines.flatMap((e) => {
+              const r = latest.get(`${e}|${q.trim().toLowerCase()}`);
+              const w = r?.weeks.at(-1);
+              return r && w && w.state !== "none" ? [{ engine: e, hit: w.state === "won", status: "done", rank: r.rank }] : [];
+            }),
+          }))}
+          suggested={suggested.questions}
+          isCustom={CustomQuestions.safeParse(raw.data!.custom_questions).success}
+          rescansLeft={Math.max(0, QUESTION_RESCANS_PER_DAY - rescansToday)}
+          engines={engines}
+        />
+        <details className="card p-5 text-[14px] sm:p-6">
+          <summary className="cursor-pointer font-semibold">How each question is asked</summary>
+          <p className="mb-0 mt-2 text-muted">Each question is sent exactly as written, to each AI assistant with web search on. Nothing is added to it, and no business name is suggested. {raw.data!.city ? `Location: ${[raw.data!.city, raw.data!.region, raw.data!.country].filter(Boolean).join(", ")}.` : "No location is sent."}</p>
+        </details>
+      </>,
+    );
+  }
+
+  if (tab === "fixes") {
+    const { fixes, latestScore } = await loadFixes(biz.id);
+    return wrap(
+      <>
+        {statusBanner}
+        {tabs}
+        <FixTracker businessId={biz.id} fixes={fixes} latestScore={latestScore} />
+      </>,
+    );
+  }
+
+  if (tab === "competitors") {
+    const watch = await loadCompetitorWatch(biz);
+    return wrap(
+      <>
+        {statusBanner}
+        {tabs}
+        <CompetitorWatchPanel businessId={biz.id} businessName={biz.name} result={watch.result} suggestions={watch.suggestions} limit={WATCH_LIMIT[plan.plan]} />
+      </>,
+    );
+  }
+
+  const [scan, extras, trend] = await Promise.all([loadScan(scans.finished.id), loadReportExtras(scans.finished.id), showTabs ? loadTrend(biz.id) : null]);
   if (!scan) notFound();
 
   return wrap(
@@ -133,19 +216,33 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       doneTasks={(progress.data ?? []).map((t) => t.task_key)}
       banner={
         <>
-          {biz.isCheck ? (
-            <OneOff />
-          ) : biz.trackingPaused ? (
-            <div className="rounded-[18px] border-2 border-ink bg-white px-4 py-3 text-[15px]">
-              <strong>Weekly scans are paused.</strong> Your plan tracks fewer businesses than you have. <Link href="/app">Choose which to keep →</Link>
-            </div>
-          ) : (
-            <Unlocked next={biz.tracked ? fmtDay(biz.nextScanAt) : null} />
-          )}
+          {statusBanner}
+          {tabs}
+          {trend && <TrendSection points={trend.points} markers={trend.markers} changes={trend.changes ?? extras.changes} />}
           {scans.inFlight && <ReportScanning scanId={scans.inFlight.id} total={20} name={biz.name} aliases={biz.aliases} />}
         </>
       }
     />,
+  );
+}
+
+type Tab = "overview" | "fixes" | "questions" | "competitors";
+
+function Tabs({ businessId, active }: { businessId: string; active: Tab }) {
+  const items: [Tab, string][] = [["overview", "Overview"], ["fixes", "Fixes"], ["questions", "Questions"], ["competitors", "Competitors"]];
+  return (
+    <nav aria-label="Report sections" className="flex gap-1 border-b border-rule">
+      {items.map(([id, label]) => (
+        <Link
+          key={id}
+          href={id === "overview" ? `/app/b/${businessId}` : `/app/b/${businessId}?tab=${id}`}
+          aria-current={active === id ? "page" : undefined}
+          className={`-mb-px border-b-2 px-4 py-2.5 text-[15px] font-medium no-underline ${active === id ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

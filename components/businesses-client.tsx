@@ -44,6 +44,28 @@ export function AddBusinessToggle() {
   );
 }
 
+/** Last card on My businesses: add a business in place, or explain why you can't. */
+export function AddBusinessCard({ canAdd, used, limit }: { canAdd: boolean; used: number; limit: number }) {
+  const [open, setOpen] = useState(false);
+  if (open) return <div className="card flex flex-col gap-3 p-5 sm:col-span-2 sm:p-6"><AddBusinessForm compact /><button type="button" className="self-start text-[13px] text-muted hover:text-ink" onClick={() => setOpen(false)}>Cancel</button></div>;
+  return (
+    <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-dashed border-[#D5D9E2] p-6 text-center">
+      {canAdd ? (
+        <>
+          <button type="button" onClick={() => setOpen(true)} className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-[24px] text-white" aria-label="Add a business">+</button>
+          <strong className="text-[16px]">Add a business</strong>
+          <span className="text-[13px] text-muted">{used} of {limit} tracked · weekly scans and alerts</span>
+        </>
+      ) : (
+        <>
+          <strong className="text-[16px]">All {limit} slot{limit === 1 ? "" : "s"} in use</strong>
+          <span className="max-w-[260px] text-[13px] text-muted">Swap a business in <a href="/app/profile/businesses">Profile → Businesses</a>, or <a href="/app/profile/billing">upgrade</a> to track more.</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function KeepButton({ businessId }: { businessId: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
