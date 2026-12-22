@@ -8,6 +8,7 @@ import { EngineLogo } from "./brand";
 import { ENGINE_LABEL } from "@/lib/engines/types";
 import { FixPackTabs, TaskList } from "./report-client";
 import { CopyButton } from "./copy-button";
+import { ListingsSection } from "./listings-section";
 
 const KIND_LABEL: Record<string, string> = {
   directory: "Listing site",
@@ -44,8 +45,10 @@ export function FullReport({
 }) {
   const you = [biz.name, ...biz.aliases];
   const total = scan.answered;
-  const opps = opportunities(scan.sources);
-  const otherSources = scan.sources.filter((s) => !opps.includes(s));
+  // Sites already covered by "Where you should be listed" aren't repeated below.
+  const listed = new Set([...(extras.listings?.foundation ?? []), ...(extras.listings?.nicheSites ?? [])].map((l) => l.domain));
+  const opps = opportunities(scan.sources).filter((s) => !listed.has(s.domain));
+  const otherSources = scan.sources.filter((s) => !opps.includes(s) && !listed.has(s.domain));
   const missingSources = opps.filter((s) => s.listsYou === false);
   const gap =
     missingSources.length >= 2
@@ -125,6 +128,8 @@ export function FullReport({
           )}
         </Section>
       </div>
+
+      <ListingsSection scanId={scan.id} listings={extras.listings} running={extras.listingsRunning} texts={extras.fixPack} readOnly={readOnly} />
 
       {/* Sources */}
       {scan.sources.length > 0 && (

@@ -1,8 +1,9 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "@/lib/env";
+import { withRetry } from "@/lib/llm";
 import { normalizeDomain, type Citation } from "@/lib/pipeline/match";
-import { answerInstructions } from "./prompt";
+import { answerInstructions } from "@/lib/prompts/answer";
 import type { Location, RawAnswer } from "./types";
 
 let client: GoogleGenAI | null = null;
@@ -31,7 +32,7 @@ function gemini() {
  */
 export async function ask(question: string, loc: Location, signal?: AbortSignal): Promise<RawAnswer> {
   const t0 = Date.now();
-  const res = await gemini().models.generateContent({
+  const res = await withRetry("answer_gemini", () => gemini().models.generateContent({
     model: env("GEMINI_MODEL"),
     contents: question,
     config: {
@@ -39,7 +40,7 @@ export async function ask(question: string, loc: Location, signal?: AbortSignal)
       tools: [{ googleSearch: {} }],
       abortSignal: signal,
     },
-  });
+  }), { attempts: 2, signal });
 
   const citations: Citation[] = [];
   const chunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];

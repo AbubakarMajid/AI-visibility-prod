@@ -135,4 +135,23 @@ export const sampleExtras: ReportExtras = {
     { key: "reviews", title: "Ask 5 happy patients for a Google review", detail: "Reviews are one of the signals AI repeats. Your message is written.", action: "copy", action_label: "Copy message", copy: "Hi [NAME], thanks for visiting Oakline Dental…", href: null, impact: 6 },
   ],
   changes: null,
+  listingsRunning: false,
+  listings: {
+    niche: "dentists in south austin, tx",
+    checkedAt: "2026-12-21T12:00:00Z",
+    foundation: [
+      { key: "google_business", group: "foundation", name: "Google Business Profile", domain: "google.com", url: "https://maps.google.com/?cid=0", state: "listed", evidence: "your_site", action: "listed", why: "Google Maps and AI Mode read it first for local questions.", how: "Claim or create your profile, then add hours, photos and services.", signup: "https://business.google.com/create", weight: 5, citations: 0 },
+      { key: "bing_places", group: "foundation", name: "Bing Places", domain: "bing.com", url: null, state: "unknown", evidence: null, action: "listed", why: "Bing's local data feeds ChatGPT and Copilot search.", how: "Import your Google profile in one click, then verify.", signup: "https://www.bingplaces.com/", weight: 4, citations: 0 },
+      { key: "yelp", group: "foundation", name: "Yelp", domain: "yelp.com", url: null, state: "not_found", evidence: "search", action: "listed", why: "One of the review sites AI quotes most for local businesses.", how: "Claim your free business page and add photos and hours.", signup: "https://biz.yelp.com/", weight: 4, citations: 0 },
+      { key: "apple_business", group: "foundation", name: "Apple Business Connect", domain: "apple.com", url: null, state: "unknown", evidence: null, action: "listed", why: "Feeds Apple Maps and Siri answers.", how: "Claim your place card and check your hours and phone.", signup: "https://businessconnect.apple.com/", weight: 3, citations: 0 },
+      { key: "healthgrades", group: "foundation", name: "Healthgrades", domain: "healthgrades.com", url: null, state: "not_found", evidence: "search", action: "listed", why: "AI cites it for patient reviews of dentists and doctors.", how: "Claim your provider profile and check your details.", signup: "https://update.healthgrades.com/", weight: 3, citations: 0 },
+      { key: "facebook", group: "foundation", name: "Facebook page", domain: "facebook.com", url: "https://www.facebook.com/oaklinedental", state: "listed", evidence: "your_site", action: "listed", why: "AI uses it to confirm your hours, phone and photos.", how: "Create a business page with the same name, phone and hours as your site.", signup: "https://www.facebook.com/pages/create", weight: 2, citations: 0 },
+      { key: "bbb", group: "foundation", name: "Better Business Bureau", domain: "bbb.org", url: null, state: "not_found", evidence: "search", action: "listed", why: "A trust signal AI cites when people ask who's reliable.", how: "Check for your free BBB listing and claim it.", signup: "https://www.bbb.org/get-listed", weight: 2, citations: 0 },
+    ],
+    nicheSites: [
+      { key: "niche:austinmonthly.com", group: "niche", name: "Best Dentists in Austin", domain: "austinmonthly.com", url: "https://www.austinmonthly.com/best-dentists", state: "not_found", evidence: "page", action: "covered", why: "AI cited austinmonthly.com 9 times for dentists in south austin, tx.", how: "Email the author to suggest Oakline Dental for the next update.", signup: null, weight: 5, citations: 9 },
+      { key: "niche:zocdoc.com", group: "niche", name: "Dentists in Austin, TX | Zocdoc", domain: "zocdoc.com", url: "https://www.zocdoc.com/dentists/austin-tx", state: "not_found", evidence: "page", action: "listed", why: "AI cited zocdoc.com 6 times for dentists in south austin, tx.", how: "Create or claim your profile in this category.", signup: null, weight: 5, citations: 6 },
+      { key: "niche:reddit.com", group: "niche", name: "Good dentist in South Austin? : r/Austin", domain: "reddit.com", url: "https://www.reddit.com/r/Austin/", state: "unknown", evidence: null, action: "join", why: "AI cited reddit.com 4 times for dentists in south austin, tx.", how: "Add a helpful reply and say you're the owner.", signup: null, weight: 4, citations: 4 },
+    ],
+  },
 };

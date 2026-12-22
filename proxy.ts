@@ -21,9 +21,11 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getUser();
+  // Verifies the signed JWT locally (cached public keys) and refreshes an expired
+  // session via the refresh token; no Auth server round trip on normal requests.
+  const { data } = await supabase.auth.getClaims();
 
-  if (!data.user && request.nextUrl.pathname.startsWith("/app")) {
+  if (!data?.claims?.sub && request.nextUrl.pathname.startsWith("/app")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;

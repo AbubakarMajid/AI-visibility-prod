@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody } from "@/lib/api";
+import { apiError, parseBody, routeError } from "@/lib/api";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
@@ -14,6 +14,6 @@ export async function PATCH(req: Request) {
   const body = await parseBody(req, Body);
   if (!body.ok) return body.res;
   const { error } = await supabaseAdmin().from("profiles").update(body.data).eq("id", user.id);
-  if (error) return apiError(500, "update_failed", error.message);
+  if (error) return routeError("PATCH /api/me/alerts", error, "Couldn't save your alert settings. Please try again.");
   return Response.json({ ok: true });
 }

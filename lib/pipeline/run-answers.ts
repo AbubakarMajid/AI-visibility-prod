@@ -1,6 +1,7 @@
 import "server-only";
 import { askEngine } from "@/lib/engines";
 import type { Engine } from "@/lib/engines/types";
+import { toLlmError } from "@/lib/llm";
 import { bumpCounter, keys } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { readAnswer } from "./extract";
@@ -93,7 +94,7 @@ async function runOne(a: AnswerRow, biz: BusinessRow, timeoutMs: number) {
     // Save the raw answer as soon as it arrives; the live card reads it.
     await db.from("answers").update({ text: raw.text, citations: raw.citations, latency_ms: raw.latencyMs }).eq("id", a.id);
 
-    const reading = await readAnswer(raw.text, raw.citations, { name: biz.name, aliases: biz.aliases, domain: biz.domain });
+    const reading = await readAnswer(raw.text, raw.citations, { name: biz.name, aliases: biz.aliases, domain: biz.domain, online: !biz.city });
     await db
       .from("answers")
       .update({
@@ -108,8 +109,11 @@ async function runOne(a: AnswerRow, biz: BusinessRow, timeoutMs: number) {
       })
       .eq("id", a.id);
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    const final = a.attempts >= MAX_ATTEMPTS;
+    const err = toLlmError(e, `answer_${a.engine}`);
+    const message = `${err.kind}: ${e instanceof Error ? e.message : String(e)}`;
+    // Refusals and request errors fail the same way again: don't queue a retry.
+    const final = a.attempts >= MAX_ATTEMPTS || err.kind === "refused" || err.kind === "bad_request";
+    if (final) console.error(`[answers] ${a.id} failed for good:`, message);
     await db
       .from("answers")
       .update({

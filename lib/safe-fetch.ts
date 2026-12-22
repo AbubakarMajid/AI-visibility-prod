@@ -56,7 +56,7 @@ export async function safeFetch(input: string, timeoutMs = 8000): Promise<SafeRe
       redirect: "manual",
       signal: deadline,
       headers: {
-        "user-agent": "Mozilla/5.0 (compatible; AIVisibilityReport/1.0)",
+        "user-agent": "Mozilla/5.0 (compatible; Shortlisted/1.0; +https://tryshortlisted.vercel.app)",
         accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
       },
     });

@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { apiError } from "@/lib/api";
+import { apiError, routeError } from "@/lib/api";
 import { activeEngines } from "@/lib/engines";
 import { getAccessPlan } from "@/lib/entitlements";
 import { env } from "@/lib/env";
@@ -45,9 +45,9 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/businesses/[id
     scanId = await createScan(biz, "full");
   } catch (e) {
     if (e instanceof ScanInProgressError) return Response.json({ businessId: id });
-    throw e;
+    return routeError("POST /api/businesses/[id]/one-off", e, "Something went wrong. Please try again.");
   }
   await bumpCounter(keys.checks(user.id));
-  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch(() => {}));
+  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch((e) => console.error("runPendingAnswers failed", scanId, e)));
   return Response.json({ businessId: id, scanId });
 }

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { AddBusinessForm } from "@/components/businesses-client";
-import { getAccessPlan } from "@/lib/entitlements";
+import { accessPlanFor } from "@/lib/request-cache";
 import { isAdmin } from "@/lib/env";
 import { businessMeta } from "@/lib/pipeline/categories";
 import { CHECKS_PER_MONTH, getCounter, keys } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "Checker · AI Visibility Report" };
+export const metadata = { title: "Checker · Shortlisted" };
 
 const short = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -15,18 +15,20 @@ const short = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "num
 export default async function CheckerPage() {
   const user = (await getUser())!;
   const db = supabaseAdmin();
-  const [plan, used] = await Promise.all([getAccessPlan(user), getCounter(keys.checks(user.id))]);
+  const [plan, used, { data: checks }] = await Promise.all([
+    accessPlanFor(user.id, user.email),
+    getCounter(keys.checks(user.id)),
+    db
+      .from("businesses")
+      .select("id, name, category, city, region, domain, created_at, scans(id, status, score, created_at)")
+      .eq("owner_id", user.id)
+      .eq("is_check", true)
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
   const admin = isAdmin(user.email);
   const limit = CHECKS_PER_MONTH[plan.plan];
   const left = Math.max(0, limit - used);
-
-  const { data: checks } = await db
-    .from("businesses")
-    .select("id, name, category, city, region, domain, created_at, scans(id, status, score, created_at)")
-    .eq("owner_id", user.id)
-    .eq("is_check", true)
-    .order("created_at", { ascending: false })
-    .limit(50);
 
   return (
     <main className="mx-auto flex max-w-[960px] flex-col gap-6 px-4 pb-20 pt-10 sm:px-8">

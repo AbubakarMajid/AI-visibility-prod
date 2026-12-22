@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, ensureAnonToken, parseBody } from "@/lib/api";
+import { apiError, ensureAnonToken, parseBody, routeError } from "@/lib/api";
 import { CATEGORY_KEYS } from "@/lib/pipeline/categories";
 import { startFreeScan } from "@/lib/pipeline/start-free-scan";
 import { clientIp } from "@/lib/rate-limit";
@@ -27,7 +27,6 @@ export async function POST(req: Request) {
     if (!r.ok) return apiError(r.status, r.code, r.message);
     return Response.json({ scanId: r.scanId, cached: r.cached, business: r.business });
   } catch (e) {
-    console.error("POST /api/scans failed", e);
-    return apiError(500, "scan_failed", "Something went wrong starting your check. Please try again.");
+    return routeError("POST /api/scans", e, "Something went wrong starting your check. Please try again.");
   }
 }

@@ -1,6 +1,8 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import type { Engine } from "@/lib/engines/types";
 import type { Changes } from "@/lib/pipeline/diff";
+import type { Listings } from "@/lib/pipeline/listings";
 import type { FixPack } from "@/lib/pipeline/fix-pack";
 import { categoryLabel } from "@/lib/pipeline/categories";
 import { computeScore, type ScoreLabel, scoreLabel } from "@/lib/pipeline/score";
@@ -68,6 +70,8 @@ export type ReportExtras = {
   fixPack: FixPack | null;
   tasks: Task[];
   changes: Changes | null;
+  listings: Listings | null;
+  listingsRunning: boolean;
 };
 
 /** "Austin, TX", or "No location" for online businesses. */
@@ -98,7 +102,45 @@ export async function loadBusiness(id: string): Promise<BusinessView | null> {
   };
 }
 
+const FINAL_STATUSES = new Set(["done", "partial", "failed"]);
+const CACHE_SECONDS = 30 * 86_400;
+const NOT_FINAL = Symbol("not final");
+
+/** Cache tag for one scan's report data. */
+export const scanTag = (scanId: string) => `scan:${scanId}`;
+
+/**
+ * Serve `read` from Next's data cache once `isFinal` says the data can no
+ * longer change; anything still in progress is read live every time.
+ * (A thrown value is never cached, so in-progress results skip the cache.)
+ */
+async function cacheWhenFinal<T>(key: string[], tag: string, read: () => Promise<T>, isFinal: (v: T) => boolean): Promise<T> {
+  let live: { v: T } | null = null;
+  try {
+    return await unstable_cache(
+      async () => {
+        const v = await read();
+        if (!isFinal(v)) {
+          live = { v };
+          throw NOT_FINAL;
+        }
+        return v;
+      },
+      key,
+      { tags: [tag], revalidate: CACHE_SECONDS },
+    )();
+  } catch (e) {
+    if (e === NOT_FINAL && live) return (live as { v: T }).v;
+    throw e;
+  }
+}
+
+/** A finished scan never changes (its report step runs before it's marked done), so it's cached. */
 export async function loadScan(scanId: string): Promise<ScanView | null> {
+  return cacheWhenFinal(["scan-view", scanId], scanTag(scanId), () => readScan(scanId), (v) => !!v && FINAL_STATUSES.has(v.status));
+}
+
+async function readScan(scanId: string): Promise<ScanView | null> {
   const db = supabaseAdmin();
   const [s, a, c, so] = await Promise.all([
     db.from("scans").select("*").eq("id", scanId).maybeSingle(),
@@ -149,13 +191,21 @@ export async function loadScan(scanId: string): Promise<ScanView | null> {
   };
 }
 
+/** Cached once the fix pack and listings are saved: the listings route only writes while listings are empty. */
 export async function loadReportExtras(scanId: string): Promise<ReportExtras> {
-  const { data } = await supabaseAdmin().from("reports").select("site_checks, fix_pack, tasks, changes").eq("scan_id", scanId).maybeSingle();
+  const data = await cacheWhenFinal(
+    ["report-extras", scanId],
+    scanTag(scanId),
+    async () => (await supabaseAdmin().from("reports").select("site_checks, fix_pack, tasks, changes, listings, listings_started_at").eq("scan_id", scanId).maybeSingle()).data,
+    (d) => !!d?.fix_pack && !!d.listings,
+  );
   return {
     siteChecks: (data?.site_checks as SiteCheck[]) ?? [],
     fixPack: (data?.fix_pack as FixPack) ?? null,
     tasks: (data?.tasks as Task[]) ?? [],
     changes: (data?.changes as Changes) ?? null,
+    listings: (data?.listings as Listings) ?? null,
+    listingsRunning: !data?.listings && !!data?.listings_started_at && Date.now() - Date.parse(data.listings_started_at) < 90_000,
   };
 }
 

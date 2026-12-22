@@ -64,16 +64,19 @@ export function ScanRunner({ scanId, kind, initial, business }: { scanId: string
   useEffect(() => {
     let stop = false;
     const read = async () => {
-      if (stop) return;
+      if (stop || document.hidden) return; // read-only poll: pause in background tabs
       const res = await fetch(`/api/scans/${scanId}/step`, { cache: "no-store" }).catch(() => null);
       if (!res?.ok || stop) return;
       const next: StepResult = await res.json();
       setP((prev) => (next.completed >= prev.completed ? { ...next, approved: prev.approved || next.approved } : prev));
     };
     const id = setInterval(read, 1500);
+    const onVisible = () => !document.hidden && read();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stop = true;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [scanId]);
 

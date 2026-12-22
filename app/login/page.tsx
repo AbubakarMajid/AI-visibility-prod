@@ -3,7 +3,7 @@ import { NavLink, SiteHeader } from "@/components/brand";
 import { SignInForm } from "@/components/sign-in-form";
 import { getUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "Sign in · AI Visibility Report" };
+export const metadata = { title: "Sign in · Shortlisted" };
 
 const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/app");
 
@@ -24,7 +24,11 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           </div>
           {sp.error && (
             <p role="alert" className="m-0 rounded-xl bg-page px-3 py-2 text-sm">
-              {sp.error === "link_expired" ? "That link has expired or was already used. Send a new one." : "Sign-in didn't complete. Try again."}
+              {sp.error === "link_expired"
+                ? "That link has expired or was already used. Send a new one."
+                : sp.error === "oauth"
+                  ? "Google sign-in was cancelled or didn't complete. Try again, or use your email."
+                  : "Sign-in didn't complete. Try again."}
             </p>
           )}
           <SignInForm next={next} />

@@ -5,7 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
 /** Create a Paddle customer-portal session and return its URL. */
-export async function POST() {
+export async function POST(req: Request) {
+  const target = new URL(req.url).searchParams.get("to"); // "card" deep-links to the update-payment-method page
   const user = await getUser();
   if (!user) return apiError(401, "signed_out", "Sign in first");
   // Latest subscription of any status, so a cancelled user can still see invoices.
@@ -20,7 +21,8 @@ export async function POST() {
   if (!customerId) return apiError(404, "no_customer", "No billing account yet.");
   try {
     const session = await paddle().customerPortalSessions.create(customerId, subId ? [subId] : []);
-    return Response.json({ url: session.urls.general.overview });
+    const card = target === "card" ? session.urls.subscriptions?.[0]?.updateSubscriptionPaymentMethod : null;
+    return Response.json({ url: card ?? session.urls.general.overview });
   } catch (e) {
     console.error("portal failed", e);
     return apiError(502, "paddle_error", "Couldn't open the billing portal. Try again.");

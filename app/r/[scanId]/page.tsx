@@ -9,7 +9,7 @@ import { getAccessPlan } from "@/lib/entitlements";
 import { pluralLabel } from "@/lib/pipeline/categories";
 import { loadBusiness, loadScan } from "@/lib/views";
 
-export const metadata = { title: "Your free AI visibility check" };
+export const metadata = { title: "Your free AI visibility check · Shortlisted" };
 
 export default async function FreeResults({ params, searchParams }: PageProps<"/r/[scanId]">) {
   const { scanId } = await params;

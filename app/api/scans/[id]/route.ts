@@ -1,14 +1,11 @@
 import { apiError, checkScanAccess } from "@/lib/api";
 import { progress } from "@/lib/pipeline/run-answers";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/scans/[id]">) {
   const { id } = await ctx.params;
-  const access = await checkScanAccess(id);
-  if (!access) return apiError(404, "not_found", "Scan not found");
-  const [p, s] = await Promise.all([
-    progress(id),
-    supabaseAdmin().from("scans").select("kind, score, mentions, links, answered, business_id").eq("id", id).single(),
-  ]);
-  return Response.json({ ...p, ...s.data });
+  // Access check and progress in parallel; progress is only returned if access passes.
+  const [access, p] = await Promise.all([checkScanAccess(id), progress(id).catch(() => null)]);
+  if (!access || !p) return apiError(404, "not_found", "Scan not found");
+  const { kind, score, mentions, links, answered, business_id } = access.scan;
+  return Response.json({ ...p, kind, score, mentions, links, answered, business_id });
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody } from "@/lib/api";
+import { apiError, parseBody, routeError } from "@/lib/api";
 import { activeEngines } from "@/lib/engines";
 import { getAccessPlan } from "@/lib/entitlements";
 import { env, isAdmin } from "@/lib/env";
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     r = await resolveBusiness(body.data.website, loc.display);
   } catch (e) {
     if (e instanceof SiteUnavailableError) return apiError(422, "no_website", "We couldn't open that website. Check the address and try again.");
-    throw e;
+    return routeError("POST /api/checks", e, "Something went wrong. Please try again.");
   }
 
   const db = supabaseAdmin();
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     })
     .select("id, category, city, region, country, services, domain, custom_questions")
     .single();
-  if (ins.error) return apiError(500, "insert_failed", ins.error.message);
+  if (ins.error) return routeError("POST /api/checks", ins.error, "Couldn't start that check. Please try again.");
 
   const scanId = await createScan(ins.data, "full", loc.display, { review: true });
   await bumpCounter(keys.checks(user.id));

@@ -5,6 +5,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { categoryLabel } from "./categories";
 import { createHash } from "node:crypto";
 import { cityKey, hasPlace, type ParsedLocation } from "./location";
+import { comparesThemes, FIX_PROMPT, questionPrompt } from "@/lib/prompts/questions";
+import { extractThemes, type Themes } from "./themes";
+import { env } from "@/lib/env";
 
 export const FREE_QUESTIONS = 6;
 export const FULL_QUESTIONS = 10;
@@ -33,13 +36,13 @@ export function questionsHash(qs: string[]): string {
  * catch-all "other" category get their own set (`scope`, e.g. their domain):
  * an AI detector and a bakery shouldn't share questions.
  */
-export async function getQuestionSet(category: string, loc: ParsedLocation, services: string[], scope?: string | null): Promise<QuestionSet> {
+export async function getQuestionSet(category: string, loc: ParsedLocation, services: string[], scope?: string | null, loadSource?: () => Promise<ThemeSource | null>): Promise<QuestionSet> {
   const db = supabaseAdmin();
   const key = category === "other" && scope ? `${cityKey(loc)}|${scope.toLowerCase()}` : cityKey(loc);
   const existing = await db.from("question_sets").select("id, questions").eq("category", category).eq("city_key", key).maybeSingle();
   if (existing.data) return { id: existing.data.id, questions: z.array(Question).parse(existing.data.questions) };
 
-  const questions = await generateQuestions(category, loc, services, scope);
+  const questions = await generateQuestions(category, loc, services, scope, loadSource ? await loadSource() : null);
   const ins = await db
     .from("question_sets")
     .insert({ category, city_key: key, questions })
@@ -54,44 +57,76 @@ export async function getQuestionSet(category: string, loc: ParsedLocation, serv
   return { id: ins.data.id, questions };
 }
 
-export async function generateQuestions(category: string, loc: ParsedLocation, services: string[], scope?: string | null): Promise<Question[]> {
+export type ThemeSource = { name: string; website?: string | null; facts: { title?: string | null; description?: string | null; h1?: string | null; text?: string | null } | null };
+
+/**
+ * Themes step, then the question writer, then a code check that rewrites any
+ * question comparing two themes. All on OPENAI_QUESTION_MODEL, reasoning none.
+ */
+export async function generateQuestions(category: string, loc: ParsedLocation, services: string[], scope?: string | null, source?: ThemeSource | null): Promise<Question[]> {
+  return (await writeQuestionSet(category, loc, services, scope, source)).questions;
+}
+
+/** Same as generateQuestions, also returning the themes used (for the eval suite). */
+export async function writeQuestionSet(category: string, loc: ParsedLocation, services: string[], scope?: string | null, source?: ThemeSource | null): Promise<{ questions: Question[]; themes: Themes; themesFailed: boolean }> {
+  let themesFailed = false;
   const label = categoryLabel(category);
   const local = hasPlace(loc);
+  let themes: Themes;
+  try {
+    themes = await extractThemes({
+      name: source?.name ?? label,
+      website: source?.website ?? scope ?? null,
+      services,
+      facts: source?.facts ?? null,
+    });
+  } catch (e) {
+    // Themes only sharpen the questions; without them, write from the services we read.
+    console.error("generateQuestions: themes failed, using services", e);
+    themesFailed = true;
+    const fromServices = services.map((x) => x.toLowerCase().trim().slice(0, 60)).filter((x) => x.length >= 2).slice(0, 4);
+    themes = { themes: fromServices.length ? fromServices : [label.toLowerCase()], audience: "", brands_to_avoid: source?.name ? [source.name] : [] };
+  }
   const out = await structured({
     schema: Generated,
     name: "question_set",
-    system: local
-      ? "You write the questions real people type into ChatGPT or Gemini when choosing a local business. " +
-        "Write exactly 10, short and natural, lowercase is fine, no brand names. " +
-        "Each is asked to the AI assistant to find or compare options, never to the business itself: no 'do you', 'is this', 'can you'. " +
-        "Every question must be one where a helpful answer names specific businesses, products or services, because we measure who AI recommends: " +
-        "'best', 'which', 'top', 'recommend', 'alternatives to', 'cheapest', 'most trusted'. " +
-        "Never write how-to, workflow, definition or 'how reliable is X' questions, or category-vs-category comparisons (e.g. 'generator vs detector'): their answers name no one. " +
-        "Never ask for anything an AI assistant would refuse (cheating, evading detection, bypassing rules); ask for the legitimate need instead. " +
-        "Every question must contain the city or a neighbourhood/landmark in it. " +
-        "Mix intents on purpose. Order matters: questions 1-6 must be the 6 most common " +
-        "(at least: 2 'best', 1 'service', 1 'hours', 1 'trust', 1 'price' or 'landmark'). " +
-        "Questions 7-10 cover the remaining intents and specific services."
-      : "You write the questions real people type into ChatGPT or Gemini when choosing a business, product or service of this kind. " +
-        "There is no location: never mention a city, region or country. " +
-        "Write exactly 10, short and natural, lowercase is fine, no brand names. " +
-        "Each is asked to the AI assistant to find or compare options, never to the business itself: no 'do you', 'is this', 'can you'. " +
-        "Good: 'which ai detector is most accurate for essays?'. Bad: 'is this ai detector accurate?'. " +
-        "Every question must be one where a helpful answer names specific businesses, products or services, because we measure who AI recommends: " +
-        "'best', 'which', 'top', 'recommend', 'alternatives to', 'cheapest', 'most trusted'. " +
-        "Never write how-to, workflow, definition or 'how reliable is X' questions, or category-vs-category comparisons (e.g. 'generator vs detector'): their answers name no one. " +
-        "Never ask for anything an AI assistant would refuse (cheating, evading detection, bypassing rules); ask for the legitimate need instead. " +
-        "Mix intents on purpose. Order matters: questions 1-6 must be the 6 most common " +
-        "(at least: 2 'best', 1 'service', 1 'trust', 1 'price'; use 'service' for specific use cases). " +
-        "Questions 7-10 cover alternatives, comparisons and specific use cases. Never use the 'hours' or 'landmark' intents.",
+    model: env("OPENAI_QUESTION_MODEL"),
+    system: questionPrompt(local),
     input: JSON.stringify({
-      business_type: category === "other" ? "see typical_services" : label,
-      city: local ? loc.display : undefined,
-      typical_services: services.length ? services : undefined,
+      business_type: category === "other" ? "see themes" : label,
+      themes: themes.themes,
+      audience: themes.audience || undefined,
+      brands_to_avoid: themes.brands_to_avoid,
       website: category === "other" && scope ? scope : undefined,
+      city: local ? loc.display : undefined,
     }),
   });
   const qs = out.questions.slice(0, FULL_QUESTIONS);
   if (qs.length < FULL_QUESTIONS) throw new Error(`Question generator returned ${qs.length} questions`);
-  return qs;
+  return { questions: await fixThemeComparisons(qs, themes.themes), themes, themesFailed };
+}
+
+const Fixed = z.object({ questions: z.array(z.string().min(8).max(160)) });
+
+/** Rewrite questions that compare two themes. On failure the originals stay. */
+async function fixThemeComparisons(qs: Question[], themes: string[]): Promise<Question[]> {
+  const flagged = qs.map((q, i) => ({ i, q: q.q })).filter((x) => comparesThemes(x.q, themes));
+  if (!flagged.length) return qs;
+  try {
+    const out = await structured({
+      schema: Fixed,
+      name: "fixed_questions",
+      model: env("OPENAI_QUESTION_MODEL"),
+      system: FIX_PROMPT,
+      input: JSON.stringify({ themes, questions: flagged.map((x) => x.q) }),
+    });
+    const next = [...qs];
+    flagged.forEach((x, k) => {
+      const r = out.questions[k]?.trim();
+      if (r) next[x.i] = { ...next[x.i], q: r };
+    });
+    return next;
+  } catch {
+    return qs;
+  }
 }

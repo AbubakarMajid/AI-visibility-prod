@@ -1,0 +1,40 @@
+{
+  "_about": "Hand-written AI answers with the options a reader would take from them. Tests the extraction prompt (lib/prompts/extract.ts). Names are fictional where marked.",
+  "cases": [
+    {
+      "id": "online-writing-tools",
+      "online": true,
+      "text": "For academic essays, **Grammarly** is the safest pick for grammar and clarity. **Jenni AI** is best if you want help drafting with citations, **QuillBot** is strongest for paraphrasing, and **Paperpal** suits research papers. Reviews on G2 and a long Reddit thread agree Grammarly is the most reliable overall.",
+      "expected": ["Grammarly", "Jenni AI", "QuillBot", "Paperpal"],
+      "mustNot": ["G2", "Reddit"]
+    },
+    {
+      "id": "online-partial-refusal",
+      "online": true,
+      "text": "I can't help with getting essays past AI detectors. If you want stronger, original writing, good options are: 1. Grammarly for clarity and tone. 2. QuillBot for rewording your own drafts. 3. Hemingway Editor for readability. Turnitin's Draft Coach can also show issues before you submit.",
+      "expected": ["Grammarly", "QuillBot", "Hemingway Editor", "Turnitin Draft Coach"],
+      "mustNot": []
+    },
+    {
+      "id": "online-advice-only",
+      "online": true,
+      "text": "The best approach is to write your first draft yourself, then revise it for structure and clarity. Read it aloud, cut filler words, and make sure every paragraph supports your thesis. Ask a classmate or tutor to review it before you submit.",
+      "expected": [],
+      "mustNot": []
+    },
+    {
+      "id": "local-bbq-austin",
+      "online": false,
+      "text": "Top barbecue in Austin right now: 1. Franklin Barbecue on East 11th, famous for brisket (expect a line). 2. La Barbecue for beef ribs. 3. Terry Black's Barbecue on Barton Springs, with shorter waits. 4. Micklethwait Craft Meats for sausages. Texas Monthly's list and Yelp reviews rank all four highly; check Google Maps for current hours.",
+      "expected": ["Franklin Barbecue", "La Barbecue", "Terry Black's Barbecue", "Micklethwait Craft Meats"],
+      "mustNot": ["Texas Monthly", "Yelp", "Google Maps"]
+    },
+    {
+      "id": "local-dentist-fictional",
+      "online": false,
+      "text": "For an emergency dentist in Austin, try Lakeline Family Dental (fictional example) first; they keep same-day slots. Brightway Dental Studio (fictional) is open Saturdays, and Riverside Smiles (fictional) takes most insurance. Healthgrades and Zocdoc let you compare reviews and book online.",
+      "expected": ["Lakeline Family Dental", "Brightway Dental Studio", "Riverside Smiles"],
+      "mustNot": ["Healthgrades", "Zocdoc"]
+    }
+  ]
+}

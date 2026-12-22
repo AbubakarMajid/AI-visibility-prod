@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { AddBusinessForm, AddBusinessToggle, KeepButton } from "@/components/businesses-client";
+import { AddBusinessToggle, KeepButton } from "@/components/businesses-client";
+import { EmptyState, type FreeCheck } from "@/components/empty-dashboard";
 import { ScoreChart, Sparkline } from "@/components/score-chart";
-import { ConfirmingPayment } from "@/components/unlock-modal";
-import { getAccessPlan } from "@/lib/entitlements";
+import { ConfirmingPayment } from "@/components/confirming-payment";
+import { accessPlanFor, profileNameFor } from "@/lib/request-cache";
 import { businessMeta } from "@/lib/pipeline/categories";
 import { FULL_QUESTIONS } from "@/lib/pipeline/questions";
 import type { Changes } from "@/lib/pipeline/diff";
@@ -11,7 +12,7 @@ import { CHECKS_PER_MONTH, getCounter, keys } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "My businesses · AI Visibility Report" };
+export const metadata = { title: "My businesses · Shortlisted" };
 
 type Row = { id: string; name: string; category: string; city: string; region: string | null; tracked: boolean; tracking_paused: boolean; next_scan_at: string | null; created_at: string; custom_questions: unknown };
 type ScanRow = { id: string; business_id: string; kind: string; status: string; score: number | null; created_at: string; questions_hash: string | null };
@@ -23,15 +24,22 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   const sp = await searchParams;
   const user = (await getUser())!;
   const db = supabaseAdmin();
-  const plan = await getAccessPlan(user);
-  // One-off Checker reports live on /app/check, not here.
-  const { data: bizRows } = await db.from("businesses").select("id, name, category, city, region, tracked, tracking_paused, next_scan_at, created_at, custom_questions").eq("owner_id", user.id).eq("is_check", false).order("created_at");
-  const all = (bizRows ?? []) as Row[];
-  const ids = all.map((b) => b.id);
-
-  const { data: scanRows } = ids.length
-    ? await db.from("scans").select("id, business_id, kind, status, score, created_at, questions_hash").in("business_id", ids).order("created_at")
-    : { data: [] };
+  // Round 1, all at once: plan, businesses with their scans (one query), checks used, name.
+  const [plan, bizRes, checksUsedRaw, profileName] = await Promise.all([
+    accessPlanFor(user.id, user.email),
+    db
+      .from("businesses")
+      .select("id, name, category, city, region, tracked, tracking_paused, next_scan_at, created_at, custom_questions, scans(id, business_id, kind, status, score, created_at, questions_hash)")
+      .eq("owner_id", user.id)
+      .eq("is_check", false) // one-off Checker reports live on /app/check
+      .order("created_at")
+      .order("created_at", { referencedTable: "scans" }),
+    getCounter(keys.checks(user.id)),
+    profileNameFor(user.id),
+  ]);
+  const withScans = (bizRes.data ?? []) as (Row & { scans: ScanRow[] })[];
+  const all: Row[] = withScans.map(({ scans: _s, ...b }) => b);
+  const scanRows = withScans.flatMap((b) => b.scans ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const scans = (scanRows ?? []) as ScanRow[];
   const fullDone = (bid: string) => scans.filter((s) => s.business_id === bid && s.kind === "full" && ["done", "partial"].includes(s.status)).slice(-8);
 
@@ -43,19 +51,23 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   const canAdd = plan.plan !== "free" && tracked.filter((b) => b.tracked).length < plan.businessLimit;
 
   const latestIds = tracked.map((b) => fullDone(b.id).at(-1)?.id).filter(Boolean) as string[];
-  const { data: reports } = latestIds.length ? await db.from("reports").select("scan_id, changes, tasks").in("scan_id", latestIds) : { data: [] };
-  const reportFor = (bid: string) => reports?.find((r) => r.scan_id === fullDone(bid).at(-1)?.id);
-
   const checksLimit = CHECKS_PER_MONTH[plan.plan];
-  const checksUsed = checksLimit > 0 ? await getCounter(keys.checks(user.id)) : 0;
+  const checksUsed = checksLimit > 0 ? checksUsedRaw : 0;
   const admin = isAdmin(user.email);
 
   // Chart: the first tracked business with history.
   const featured = tracked.find((b) => fullDone(b.id).length > 0) ?? null;
+
+  // Round 2, both at once: latest reports and the featured business's task progress.
+  const [{ data: reports }, { data: tp }] = await Promise.all([
+    latestIds.length ? db.from("reports").select("scan_id, changes, tasks").in("scan_id", latestIds) : Promise.resolve({ data: [] as { scan_id: string; changes: unknown; tasks: unknown }[] }),
+    featured ? db.from("task_progress").select("task_key, done_at").eq("business_id", featured.id) : Promise.resolve({ data: [] as { task_key: string; done_at: string }[] }),
+  ]);
+  const reportFor = (bid: string) => reports?.find((r) => r.scan_id === fullDone(bid).at(-1)?.id);
+
   let markers: { at: string; label: string }[] = [];
   let featuredTasksLeft: { left: number; total: number } | null = null;
   if (featured) {
-    const { data: tp } = await db.from("task_progress").select("task_key, done_at").eq("business_id", featured.id);
     markers = (tp ?? [])
       .filter((t) => t.task_key.startsWith("source:"))
       .map((t) => ({ at: t.done_at, label: `Listed on ${t.task_key.slice(7)}` }));
@@ -75,7 +87,14 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
   }
 
   if (all.length === 0 || (tracked.length === 0 && plan.plan !== "free")) {
-    return <EmptyState plan={plan.plan} limit={plan.businessLimit} freeOnly={freeOnly} />;
+    const freeChecks: FreeCheck[] = freeOnly
+      .map((b) => {
+        const f = scans.filter((x) => x.business_id === b.id && x.kind === "free").at(-1);
+        return { id: b.id, name: b.name, meta: businessMeta(b), score: f?.score ?? null, scanId: f?.id ?? null, done: !!f && ["done", "partial"].includes(f.status), at: f?.created_at ?? b.created_at };
+      })
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .map(({ at: _at, ...c }) => c);
+    return <EmptyState plan={plan.plan} limit={plan.businessLimit} freeChecks={freeChecks} name={profileName} />;
   }
 
   return (
@@ -92,7 +111,7 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
       </div>
 
       {plan.status === "past_due" && (
-        <div className="rounded-[18px] border-2 border-ink bg-white px-4 py-3 text-[15px]"><strong>× Your last payment didn’t go through.</strong> Your reports stay open while Paddle retries. <Link href="/app/billing">Update your card →</Link></div>
+        <div className="rounded-[18px] border-2 border-ink bg-white px-4 py-3 text-[15px]"><strong>× Your last payment didn’t go through.</strong> Your reports stay open while Paddle retries. <Link href="/app/profile/billing">Update your card →</Link></div>
       )}
 
       {paused.length > 0 && activeCount < plan.businessLimit && (
@@ -189,34 +208,6 @@ export default async function MyBusinesses({ searchParams }: PageProps<"/app">) 
           })}
         </section>
       )}
-    </main>
-  );
-}
-
-function EmptyState({ plan, limit, freeOnly }: { plan: string; limit: number; freeOnly: Row[] }) {
-  return (
-    <main className="mx-auto grid max-w-[1040px] gap-8 px-4 pb-20 pt-12 sm:px-8 md:grid-cols-[1.3fr_1fr]">
-      <section className="card p-6 sm:p-8">
-        <h1 className="m-0 text-[34px] font-semibold leading-tight tracking-[-.04em] sm:text-[40px]">Add your business <span className="accent text-blue">to start tracking.</span></h1>
-        {plan === "free" ? (
-          <>
-            <p className="mt-3 text-[15px] text-muted">Tracking comes with Pro. Run a free check first, then unlock the full report from your results.</p>
-            <div className="mt-5 flex gap-3"><Link href="/" className="btn btn-primary">Run a free check</Link><Link href="/pricing" className="btn">See plans</Link></div>
-            {freeOnly.length > 0 && <p className="mt-5 text-sm text-muted">Your free checks: {freeOnly.map((b) => b.name).join(", ")}.</p>}
-          </>
-        ) : (
-          <>
-            <p className="mb-5 mt-3 text-[15px] text-muted">We’ll run your first full check now, then re-check every week and email you when something changes.</p>
-            <AddBusinessForm />
-            <p className="mt-4 text-sm text-muted">Your plan includes {limit} {limit === 1 ? "business" : "businesses"}{limit === 1 && <> · <Link href="/pricing">Need more? Agency tracks 5</Link></>}</p>
-          </>
-        )}
-      </section>
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {[["Full check now", "10 questions your customers ask, on every AI we check."], ["Your first 5 fixes", "Written for you, ready to paste."], ["A re-check every week", "Your score and changes, emailed."]].map(([t, d]) => (
-          <li key={t} className="rounded-[20px] border border-rule bg-white p-5"><strong className="block">{t}</strong><span className="text-sm text-muted">{d}</span></li>
-        ))}
-      </ul>
     </main>
   );
 }

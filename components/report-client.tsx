@@ -123,7 +123,10 @@ export function ReportScanning({ scanId, total: initialTotal, name, aliases = []
       }
     })();
     // Live progress between batches (each POST can take ~25 s).
+    // The POST loop above drives the scan and keeps going in background tabs;
+    // this read-only poll pauses there and catches up when the tab is visible.
     const read = async () => {
+      if (stop || document.hidden) return;
       const res = await fetch(`/api/scans/${scanId}/step`, { cache: "no-store" }).catch(() => null);
       if (!res?.ok || stop) return;
       const next = await res.json();
@@ -131,9 +134,12 @@ export function ReportScanning({ scanId, total: initialTotal, name, aliases = []
     };
     read(); // show reused answers at once instead of "0 of 10"
     const poll = setInterval(read, 1500);
+    const onVisible = () => !document.hidden && read();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stop = true;
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [scanId, router]);
   const pct = p.total ? Math.round((100 * p.completed) / p.total) : 0;
@@ -151,20 +157,31 @@ export function ReportScanning({ scanId, total: initialTotal, name, aliases = []
   );
 }
 
-export function AdminRescan({ businessId }: { businessId: string }) {
+export function AdminRescan({ businessId, running = false }: { businessId: string; running?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (running) return <button className="btn btn-sm" disabled>Scanning…</button>;
   return (
-    <button
-      className="btn btn-sm"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await fetch(`/api/businesses/${businessId}/rescan`, { method: "POST" });
-        router.refresh();
-      }}
-    >
-      {busy ? "Starting…" : "Re-scan now (admin)"}
-    </button>
+    <span className="flex items-center gap-2">
+      {err && <span className="text-sm text-muted">{err}</span>}
+      <button
+        className="btn btn-sm"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          const res = await fetch(`/api/businesses/${businessId}/rescan`, { method: "POST" }).catch(() => null);
+          if (!res?.ok) {
+            const j = await res?.json().catch(() => null);
+            setErr(j?.error?.message ?? "Couldn't start the re-scan.");
+          }
+          router.refresh(); // the page swaps this for "Scanning…" once the scan exists
+          setBusy(false);
+        }}
+      >
+        {busy ? "Starting…" : "Re-scan now (admin)"}
+      </button>
+    </span>
   );
 }

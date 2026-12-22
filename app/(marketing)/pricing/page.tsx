@@ -1,10 +1,8 @@
 import { Footer } from "@/components/brand";
 import { MarketingHeader } from "@/components/marketing-header";
 import { PricingCards } from "@/components/pricing-client";
-import { getUserPlan } from "@/lib/entitlements";
-import { getUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "Pricing · AI Visibility Report" };
+export const metadata = { title: "Pricing · Shortlisted" };
 
 const ROWS: [string, string, string, string][] = [
   ["Businesses", "1 scan each", "1", "5"],
@@ -26,9 +24,7 @@ const FAQ = [
   ["Can I cancel?", "Anytime, from Billing. Payments are handled by Paddle."],
 ];
 
-export default async function Pricing() {
-  const user = await getUser();
-  const plan = user ? await getUserPlan(user.id) : null;
+export default function Pricing() {
   return (
     <div className="bg-page">
       <MarketingHeader active="pricing" />
@@ -37,7 +33,7 @@ export default async function Pricing() {
           <h1 className="m-0 text-[38px] font-semibold leading-tight tracking-[-.04em] sm:text-[48px]">One new customer pays <span className="accent text-blue">for a year.</span></h1>
           <p className="mt-3 text-[16px] text-muted">Start with a free scan. Upgrade when you want the fixes and a weekly check on whether they’re working.</p>
         </div>
-        <PricingCards user={user ? { id: user.id, email: user.email ?? "" } : null} plan={plan?.plan ?? "free"} />
+        <PricingCards />
 
         <section>
           <h2 className="mb-4 mt-4 text-[24px] font-semibold tracking-[-.03em]">Compare plans</h2>

@@ -4,7 +4,7 @@ import { FullReport } from "@/components/full-report";
 import { MarketingHeader } from "@/components/marketing-header";
 import { sampleBusiness, sampleExtras, sampleScan } from "@/lib/sample";
 
-export const metadata = { title: "Sample report · Oakline Dental · AI Visibility Report" };
+export const metadata = { title: "Sample report · Oakline Dental · Shortlisted" };
 
 export default function Sample() {
   return (

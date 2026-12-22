@@ -5,7 +5,7 @@ import { progress } from "@/lib/pipeline/run-answers";
 import { loadBusiness } from "@/lib/views";
 import { ScanRunner } from "@/components/scan-runner";
 
-export const metadata = { title: "Checking live · AI Visibility Report" };
+export const metadata = { title: "Checking live · Shortlisted" };
 
 export default async function ScanPage({ params }: PageProps<"/scan/[scanId]">) {
   const { scanId } = await params;

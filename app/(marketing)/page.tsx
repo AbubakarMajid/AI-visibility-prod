@@ -55,7 +55,7 @@ export default function Landing() {
           <p className="rise m-0 max-w-[600px] text-[17px] leading-normal text-muted [animation-delay:.16s] sm:text-[20px]">
             Enter your website and city. See who AI recommends instead of you, and the five fixes that change it.
           </p>
-          <div className="rise w-full max-w-[740px] [animation-delay:.24s]">
+          <div className="rise relative z-30 w-full max-w-[740px] [animation-delay:.24s]">
             <ScanForm />
           </div>
           <div className="rise flex flex-wrap justify-center gap-2.5 text-[14px] [animation-delay:.3s]">
@@ -178,9 +178,9 @@ export default function Landing() {
           <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["01 · Scan", "We ask what your customers ask", "Questions for your category and city, on ChatGPT and Gemini.", <span key="a" className="mono block rounded-xl border border-rule bg-white p-3 text-[12px]">“dentist open on Sunday near Zilker”</span>],
-              ["02 · See", "Who gets picked, and from where", "The competitors AI names, and the sites it learned them from.", <span key="b" className="mono flex flex-col gap-2 rounded-xl border border-rule bg-white p-3 text-[12px]"><span className="flex justify-between">yelp.com <span className="pill-no">Not listed</span></span><span className="flex justify-between">healthgrades.com <span className="pill-no">Not listed</span></span></span>],
+              ["02 · See", "Who gets picked, and from where", "The competitors AI names, and the sites it learned them from.", <span key="b" className="mono flex flex-col gap-2 rounded-xl border border-rule bg-white p-3 text-[12px]"><span className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">yelp.com</span><span className="pill-no flex-none !px-2 !py-0.5 !text-[11px]">Not listed</span></span><span className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">zocdoc.com</span><span className="pill-no flex-none !px-2 !py-0.5 !text-[11px]">Not listed</span></span></span>],
               ["03 · Fix", "Five things to do this week", "Listings, website code and messages, written for you.", <span key="c" className="flex flex-col gap-2 rounded-xl border border-rule bg-white p-3 text-[12px]"><span className="text-muted line-through">☑ Unblock AI crawlers</span><span className="flex justify-between">☐ List on yelp.com <span className="font-semibold text-blue">Copy</span></span></span>],
-              ["04 · Track", "A re-check every week", "Fixes take weeks to land. You’ll see when they do.", <span key="d" className="flex items-center justify-between rounded-xl border border-rule bg-white p-3"><svg width="110" height="28" viewBox="0 0 110 28" aria-hidden><polyline points="0,24 20,22 40,23 60,16 80,13 100,6" fill="none" stroke="#3452FF" strokeWidth="2" /></svg><span className="mono text-[12px] text-blue">17 → 41</span></span>],
+              ["04 · Track", "A re-check every week", "Fixes take weeks to land. You’ll see when they do.", <span key="d" className="flex items-center justify-between rounded-xl border border-rule bg-white p-3"><svg width="110" height="28" viewBox="0 0 110 28" aria-hidden><polyline points="0,24 20,22 40,23 60,16 80,13 100,6" fill="none" stroke="#3452FF" strokeWidth="2" /></svg><span className="mono whitespace-nowrap text-[12px] text-blue">17 → 41</span></span>],
             ].map(([k, t, d, art]) => (
               <div key={k as string} className="flex flex-col gap-3 rounded-[20px] border border-rule bg-[#FBFBFD] p-5">
                 <span className="mono text-[12px] text-blue">{k}</span>

@@ -1,0 +1,189 @@
+{
+  "_about": "Fixed eval cases. Website facts are snapshots (pnpm eval:capture) so runs don't depend on live sites. expect.themeWords: each group needs one word found in the themes. expect.brands: must never appear in questions.",
+  "cases": [
+    {
+      "id": "writewisely",
+      "name": "WriteWisely.ai",
+      "website": "https://writewisely.ai/",
+      "category": "other",
+      "location": "",
+      "services": [
+        "AI essay writing",
+        "Essay generation with citations",
+        "Plagiarism-free content generation",
+        "Citation formatting",
+        "Academic-style writing"
+      ],
+      "facts": {
+        "title": "Free Undetectable AI Essay Writer - Plagiarism-Free, Citations",
+        "description": "Free undetectable AI essay writer with citations. Write plagiarism-free, human-like essays that bypass AI detectors with real references. No signup required.",
+        "h1": "Write Plagiarism-Free Essays with Citations Using Our Free Undetectable AI Essay Writer"
+      },
+      "expect": {
+        "themeWords": [
+          [
+            "essay"
+          ],
+          [
+            "citation",
+            "reference"
+          ]
+        ],
+        "brands": [
+          "writewisely"
+        ]
+      }
+    },
+    {
+      "id": "isgen",
+      "name": "Isgen",
+      "website": "https://isgen.ai/",
+      "category": "other",
+      "location": "",
+      "services": [
+        "AI detector",
+        "AI slides maker",
+        "AI grammar checker",
+        "AI humanizer",
+        "plagiarism checker",
+        "AI editor"
+      ],
+      "facts": {
+        "title": "AI Detector | The Most Accurate AI Checker for ChatGPT & More",
+        "description": "Isgen is the leading free AI detector for detecting text written by ChatGPT, GPT-6, Claude, Gemini, and other AI models, with near-zero false positives.",
+        "h1": "Ensuring Authenticity: Accurate AI Detector for All"
+      },
+      "expect": {
+        "themeWords": [
+          [
+            "detector",
+            "detection"
+          ],
+          [
+            "humaniz"
+          ],
+          [
+            "plagiarism"
+          ]
+        ],
+        "brands": [
+          "isgen"
+        ]
+      }
+    },
+    {
+      "id": "undetectable",
+      "name": "Undetectable AI",
+      "website": "https://undetectable.ai/",
+      "category": "other",
+      "location": "",
+      "services": [
+        "AI text detector",
+        "AI humanizer/paraphrasing",
+        "AI image detector",
+        "AI voice/video/deepfake detection",
+        "AI plagiarism checker",
+        "API and Chrome extension"
+      ],
+      "facts": {
+        "title": "Undetectable AI (Official): Try Unlimited Words Free, No Sign-Up",
+        "description": "Undetectable AI is a tool that rewrites AI-generated text to read like human writing. It helps students, content writers and professionals. Free to start.",
+        "h1": "Improve Your Content With Undetectable AI"
+      },
+      "expect": {
+        "themeWords": [
+          [
+            "detector",
+            "detection"
+          ],
+          [
+            "humaniz",
+            "paraphras"
+          ]
+        ],
+        "brands": [
+          "undetectable ai",
+          "undetectable.ai"
+        ]
+      }
+    },
+    {
+      "id": "essayflow",
+      "name": "EssayFlow",
+      "website": "https://essayflow.ai/",
+      "category": "other",
+      "location": "",
+      "services": [
+        "AI essay writing",
+        "AI detection score report",
+        "Plagiarism-free essay generation",
+        "Essay generator for academic tasks"
+      ],
+      "facts": {
+        "title": "AI Essay Writer (Undetectable AI) - Essay Generator | EssayFlow",
+        "description": "EssayFlow is an undetectable AI essay writer that generates human-like, plagiarism-free essays. Try our free essay generator to bypass AI detectors today.",
+        "h1": "Create Human-like Essays with Our Undetectable AI Essay Writer"
+      },
+      "expect": {
+        "themeWords": [
+          [
+            "essay"
+          ]
+        ],
+        "brands": [
+          "essayflow",
+          "essaygpt"
+        ]
+      }
+    },
+    {
+      "id": "franklinbbq",
+      "name": "Franklin Barbecue",
+      "website": "https://franklinbbq.com/",
+      "category": "restaurant",
+      "location": "Austin, TX",
+      "services": [
+        "Barbecue",
+        "Brisket",
+        "Ribs",
+        "Pork shoulders",
+        "Sauces & rubs",
+        "Private events"
+      ],
+      "facts": {
+        "title": "Franklin Barbecue | Discover, Savor, Enjoy - Order Now",
+        "description": "\"Serving the best barbecue in the known universe.\" \u2013Texas Monthly",
+        "h1": "\u201cSERVING THE BEST BARBECUE IN THE KNOWN UNIVERSE.\u201d"
+      },
+      "expect": {
+        "themeWords": [
+          [
+            "barbecue",
+            "bbq",
+            "brisket"
+          ]
+        ],
+        "brands": [
+          "franklin"
+        ]
+      }
+    },
+    {
+      "id": "dentist-austin",
+      "name": null,
+      "website": null,
+      "category": "dentist",
+      "location": "Austin, TX",
+      "services": [],
+      "facts": null,
+      "expect": {
+        "themeWords": [
+          [
+            "dent"
+          ]
+        ],
+        "brands": []
+      }
+    }
+  ]
+}

@@ -1,13 +1,31 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { openCheckout, type PriceKey } from "@/lib/paddle-client";
-import { ConfirmingPayment } from "./unlock-modal";
+import { ConfirmingPayment } from "./confirming-payment";
+import { useSignedIn } from "./viewer";
 
-type User = { id: string; email: string } | null;
-
-export function PricingCards({ user, plan }: { user: User; plan: string }) {
+/** Static page: who is signed in and their plan are loaded in the browser. */
+export function PricingCards() {
+  const { signedIn } = useSignedIn();
+  const [user, setUser] = useState<{ id: string; email: string } | null>(null);
+  const [plan, setPlan] = useState("free");
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    fetch("/api/me/plan")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { plan?: string; id?: string; email?: string } | null) => {
+        if (!live || !d?.id) return;
+        setUser({ id: d.id, email: d.email ?? "" });
+        if (d.plan) setPlan(d.plan);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
   const [yearly, setYearly] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const router = useRouter();

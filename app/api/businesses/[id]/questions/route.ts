@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { after } from "next/server";
-import { apiError, parseBody } from "@/lib/api";
+import { apiError, parseBody, routeError } from "@/lib/api";
 import { activeEngines } from "@/lib/engines";
 import { getAccessPlan } from "@/lib/entitlements";
 import { env, isAdmin } from "@/lib/env";
@@ -55,16 +55,16 @@ export async function PUT(req: Request, ctx: RouteContext<"/api/businesses/[id]/
   }
 
   const upd = await db.from("businesses").update({ custom_questions: next }).eq("id", id);
-  if (upd.error) return apiError(500, "save_failed", upd.error.message);
+  if (upd.error) return routeError("PUT /api/businesses/[id]/questions", upd.error, "Couldn't save your questions. Please try again.");
 
   let scanId: string;
   try {
     scanId = await createScan({ ...biz, custom_questions: next }, "full");
   } catch (e) {
     if (e instanceof ScanInProgressError) return apiError(409, "scan_running", "Your questions are saved. A scan is already running, so they'll be used from the next one.");
-    throw e;
+    return routeError("PUT /api/businesses/[id]/questions", e, "Something went wrong. Please try again.");
   }
   await bumpCounter(keys.questionRescans(id));
-  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch(() => {}));
+  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch((e) => console.error("runPendingAnswers failed", scanId, e)));
   return Response.json({ saved: true, scanId });
 }

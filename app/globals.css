@@ -95,3 +95,12 @@
 }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .sweep { animation: sweep 1.3s ease-in-out infinite; }
+
+/* A button that reads as a text link (row actions on Settings). */
+.linkish { background: none; border: 0; padding: 0; color: var(--color-blue); font: inherit; font-weight: 500; cursor: pointer; }
+.linkish:hover { color: var(--color-blue-hover); text-decoration: underline; }
+
+/* Legal pages: lists and paragraphs inside Clause sections. */
+.legal p { margin: 0; }
+.legal ul { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: .4rem; list-style: disc; }
+.legal strong { color: var(--color-ink); }

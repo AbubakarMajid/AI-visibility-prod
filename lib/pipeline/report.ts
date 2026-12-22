@@ -24,7 +24,10 @@ export async function buildReport(scanId: string, biz: BusinessRow, done: { text
   const [sourceRows, audit, fixPack] = await Promise.all([
     checkTopSources(scanId, biz),
     biz.website
-      ? auditSite({ website: biz.website, city: biz.city, answerTexts, services: biz.services })
+      ? auditSite({ website: biz.website, city: biz.city, answerTexts, services: biz.services }).catch((e) => {
+          console.error("buildReport: website checks failed", scanId, e);
+          return { checks: [], facts: null };
+        })
       : Promise.resolve({ checks: [], facts: null }),
     buildFixPack(biz),
   ]);

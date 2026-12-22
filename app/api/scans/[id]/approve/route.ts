@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { apiError, checkScanAccess, parseBody } from "@/lib/api";
+import { apiError, checkScanAccess, parseBody, routeError } from "@/lib/api";
 import { questionsHash } from "@/lib/pipeline/questions";
 import { runPendingAnswers } from "@/lib/pipeline/run-answers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -39,7 +39,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/scans/[id]/appr
       const [no, q] = current[i];
       if (next[i] !== q) {
         const upd = await db.from("answers").update({ question: next[i] }).eq("scan_id", id).eq("question_no", no).eq("status", "pending");
-        if (upd.error) return apiError(500, "save_failed", upd.error.message);
+        if (upd.error) return routeError("POST /api/scans/[id]/approve", upd.error, "Couldn't save your questions. Please try again.");
       }
     }
     const changed = next.some((q, i) => q !== current[i][1]);
@@ -54,6 +54,6 @@ export async function POST(req: Request, ctx: RouteContext<"/api/scans/[id]/appr
 
   // Only the first approval starts it.
   const ok = await db.from("scans").update({ approved_at: new Date().toISOString() }).eq("id", id).is("approved_at", null).select("id");
-  if ((ok.data ?? []).length > 0) after(() => runPendingAnswers(id, 30_000, 55_000).catch(() => {}));
+  if ((ok.data ?? []).length > 0) after(() => runPendingAnswers(id, 30_000, 55_000).catch((e) => console.error("runPendingAnswers failed", id, e)));
   return Response.json({ ok: true });
 }

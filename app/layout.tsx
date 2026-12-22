@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const serif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["italic"] });
 
 export const metadata: Metadata = {
-  title: "AI Visibility Report: is ChatGPT sending customers to you?",
+  title: "Shortlisted: is AI recommending your business?",
   description: "We ask ChatGPT and Gemini what your customers ask, then show who gets recommended instead and the five fixes that change it.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
 };

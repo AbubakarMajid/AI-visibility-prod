@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { apiError } from "@/lib/api";
+import { apiError, routeError } from "@/lib/api";
 import { runPendingAnswers } from "@/lib/pipeline/run-answers";
 import { isAdmin } from "@/lib/env";
 import { createScan, ScanInProgressError } from "@/lib/pipeline/create-scan";
@@ -20,8 +20,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/businesses/[id
     scanId = await createScan(biz, "full");
   } catch (e) {
     if (e instanceof ScanInProgressError) return apiError(409, "scan_running", "A scan is already running for this business.");
-    throw e;
+    return routeError("POST /api/businesses/[id]/rescan", e, "Something went wrong. Please try again.");
   }
-  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch(() => {}));
+  after(() => runPendingAnswers(scanId, 30_000, 55_000).catch((e) => console.error("runPendingAnswers failed", scanId, e)));
   return Response.json({ scanId });
 }

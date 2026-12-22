@@ -4,16 +4,17 @@ import { OneOffButton, TrackButton } from "@/components/businesses-client";
 import { FullReport } from "@/components/full-report";
 import { AdminRescan, ReportScanning } from "@/components/report-client";
 import { ScoreTile } from "@/components/report-parts";
-import { ConfirmingPayment, UnlockButton } from "@/components/unlock-modal";
+import { ConfirmingPayment } from "@/components/confirming-payment";
+import { UnlockButton } from "@/components/unlock-modal";
 import { QuestionReview } from "@/components/question-review";
 import { ENGINE_LABEL, type Engine } from "@/lib/engines/types";
-import { getAccessPlan } from "@/lib/entitlements";
+import { accessPlanFor } from "@/lib/request-cache";
 import { isAdmin } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 import { latestFreeScore, latestFullScans, loadBusiness, loadReportExtras, loadScan } from "@/lib/views";
 
-export const metadata = { title: "Full report · AI Visibility Report" };
+export const metadata = { title: "Full report · Shortlisted" };
 
 const fmtDay = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : null);
 
@@ -21,16 +22,17 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   const { businessId } = await params;
   const sp = await searchParams;
   const user = (await getUser())!;
-  const biz = await loadBusiness(businessId);
-  if (!biz || biz.ownerId !== user.id) notFound();
-
-  const [plan, scans, freeScore, progress, lastFree] = await Promise.all([
-    getAccessPlan(user),
+  // One round: the business and everything the page needs. Ownership is checked
+  // before anything is rendered; reads for a business you don't own are discarded.
+  const [biz, plan, scans, freeScore, progress, lastFree] = await Promise.all([
+    loadBusiness(businessId),
+    accessPlanFor(user.id, user.email),
     latestFullScans(businessId),
     latestFreeScore(businessId),
     supabaseAdmin().from("task_progress").select("task_key").eq("business_id", businessId),
     supabaseAdmin().from("scans").select("id").eq("business_id", businessId).eq("kind", "free").order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  if (!biz || biz.ownerId !== user.id) notFound();
   const admin = isAdmin(user.email);
   const paid = plan.plan !== "free"; // admins count as Agency (getAccessPlan)
 
@@ -39,7 +41,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       <Link href={biz.isCheck ? "/app/check" : "/app"} className="text-sm text-muted no-underline hover:text-ink">← {biz.isCheck ? "Checker" : "My businesses"}</Link>
       <span className="flex flex-wrap items-center gap-3">
         <Link href={`/app/b/${businessId}/questions`} className="btn btn-sm">{biz.isCheck ? "View questions" : "View & edit questions"}</Link>
-        {admin && paid && <AdminRescan businessId={businessId} />}
+        {admin && paid && <AdminRescan businessId={businessId} running={!!scans.inFlight} />}
       </span>
     </div>
   );
@@ -70,7 +72,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           ) : (
             <Link href="/pricing" className="btn btn-primary">See plans</Link>
           )}
-          <Link href="/app/billing" className="btn">Billing</Link>
+          <Link href="/app/profile/billing" className="btn">Billing</Link>
         </div>
       </section>,
     );
@@ -79,10 +81,12 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   // Paid, first full scan still running.
   if (!scans.finished) {
     if (scans.inFlight) {
-      const s = await supabaseAdmin().from("scans").select("total, approved_at").eq("id", scans.inFlight.id).single();
+      const [s, { data: rows }] = await Promise.all([
+        supabaseAdmin().from("scans").select("total, approved_at").eq("id", scans.inFlight.id).single(),
+        supabaseAdmin().from("answers").select("question_no, question, engine").eq("scan_id", scans.inFlight.id).order("question_no"),
+      ]);
       if (s.data && !s.data.approved_at) {
         // New check or business: let the owner read and reword the questions before anything is asked.
-        const { data: rows } = await supabaseAdmin().from("answers").select("question_no, question, engine").eq("scan_id", scans.inFlight.id).order("question_no");
         const questions = [...new Map((rows ?? []).map((r) => [r.question_no, r.question as string])).values()];
         const engines = [...new Set((rows ?? []).map((r) => r.engine as Engine))].map((e) => ENGINE_LABEL[e]).join(" and ");
         return wrap(
@@ -137,7 +141,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           ) : (
             <Unlocked next={biz.tracked ? fmtDay(biz.nextScanAt) : null} />
           )}
-          {scans.inFlight && <ReportScanning scanId={scans.inFlight.id} total={20} />}
+          {scans.inFlight && <ReportScanning scanId={scans.inFlight.id} total={20} name={biz.name} aliases={biz.aliases} />}
         </>
       }
     />,

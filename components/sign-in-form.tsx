@@ -20,8 +20,26 @@ export function SignInForm({ next, cta = "Email me a sign-in link" }: { next: st
     } else setState("sent");
   }
 
+  const [googleBusy, setGoogleBusy] = useState(false);
   async function google() {
-    await supabaseBrowser().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo() } });
+    setGoogleBusy(true);
+    setMessage(null);
+    const unavailable = () => {
+      setGoogleBusy(false);
+      setState("error");
+      setMessage("Google sign-in isn't available right now. Enter your email above and we'll send you a sign-in link instead.");
+    };
+    // Supabase redirects even when the Google provider is off, landing on a raw JSON error. Check first.
+    try {
+      const base = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+      const res = await fetch(`${base}/auth/v1/settings`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! } });
+      const settings = (await res.json()) as { external?: { google?: boolean } };
+      if (!settings.external?.google) return unavailable();
+    } catch {
+      /* can't tell: let Supabase try */
+    }
+    const { error } = await supabaseBrowser().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo() } });
+    if (error) unavailable();
   }
 
   if (state === "sent") {
@@ -46,7 +64,7 @@ export function SignInForm({ next, cta = "Email me a sign-in link" }: { next: st
       <button className="btn btn-primary w-full" disabled={state === "sending"}>{state === "sending" ? "Sending…" : cta}</button>
       {state === "error" && <p role="alert" className="m-0 text-sm text-ink">{message}</p>}
       <div className="flex items-center gap-3 text-xs text-faint"><span className="h-px flex-1 bg-rule" />or<span className="h-px flex-1 bg-rule" /></div>
-      <button type="button" className="btn w-full" onClick={google}>Continue with Google</button>
+      <button type="button" className="btn w-full" onClick={google} disabled={googleBusy}>{googleBusy ? "Opening Google…" : "Continue with Google"}</button>
     </form>
   );
 }

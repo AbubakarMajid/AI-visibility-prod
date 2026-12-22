@@ -1,7 +1,7 @@
 import "server-only";
 import { activeEngines } from "@/lib/engines";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { CustomQuestions, FREE_QUESTIONS, FULL_QUESTIONS, getQuestionSet, questionsHash } from "./questions";
+import { CustomQuestions, FREE_QUESTIONS, FULL_QUESTIONS, getQuestionSet, questionsHash, type ThemeSource } from "./questions";
 import type { ParsedLocation } from "./location";
 
 export type ScanBusiness = {
@@ -26,7 +26,13 @@ function locOf(b: ScanBusiness, display?: string): ParsedLocation {
 export async function questionsFor(b: ScanBusiness, kind: "free" | "full", locDisplay?: string): Promise<{ setId: string | null; questions: string[] }> {
   const custom = kind === "full" ? CustomQuestions.safeParse(b.custom_questions) : null;
   if (custom?.success) return { setId: null, questions: custom.data };
-  const set = await getQuestionSet(b.category, locOf(b, locDisplay), b.services, b.domain);
+  const set = await getQuestionSet(b.category, locOf(b, locDisplay), b.services, b.domain, async () => {
+    // Only read when a new question set is written: the themes step uses what we read from the site.
+    const { data } = await supabaseAdmin().from("businesses").select("name, website, site_facts").eq("id", b.id).maybeSingle();
+    if (!data) return null;
+    const f = (data.site_facts ?? null) as ThemeSource["facts"];
+    return { name: data.name, website: data.website, facts: f };
+  });
   return { setId: set.id, questions: set.questions.slice(0, kind === "free" ? FREE_QUESTIONS : FULL_QUESTIONS).map((q) => q.q) };
 }
 

@@ -4,7 +4,7 @@ import { EngineLogo } from "@/components/brand";
 import { QuestionsEditor } from "@/components/questions-editor";
 import { activeEngines } from "@/lib/engines";
 import { ENGINE_LABEL, type Engine } from "@/lib/engines/types";
-import { getAccessPlan } from "@/lib/entitlements";
+import { accessPlanFor } from "@/lib/request-cache";
 import { isAdmin } from "@/lib/env";
 import { categoryLabel } from "@/lib/pipeline/categories";
 import { questionsFor } from "@/lib/pipeline/create-scan";
@@ -14,7 +14,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 import { placeOf } from "@/lib/views";
 
-export const metadata = { title: "Questions · AI Visibility Report" };
+export const metadata = { title: "Questions · Shortlisted" };
 
 type Hit = { engine: Engine; hit: boolean; status: string; rank: number | null };
 
@@ -31,7 +31,7 @@ export default async function QuestionsPage({ params }: PageProps<"/app/b/[busin
   if (!biz || biz.owner_id !== user.id) notFound();
 
   const [plan, current, suggested, last, rescansToday] = await Promise.all([
-    getAccessPlan(user),
+    accessPlanFor(user.id, user.email),
     questionsFor(biz, "full"),
     questionsFor({ ...biz, custom_questions: null }, "full"),
     db.from("scans").select("id, created_at").eq("business_id", businessId).eq("kind", "full").in("status", ["done", "partial"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),

@@ -43,3 +43,9 @@ next-env.d.ts
 
 # private handoff brief, kept locally only
 /ai-visibility-report-handoff/
+
+# eval run outputs
+/evals/results/
+
+# Supabase CLI cache
+/supabase/.temp/

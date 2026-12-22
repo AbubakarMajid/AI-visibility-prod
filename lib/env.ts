@@ -13,6 +13,7 @@ const schema = z.object({
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_ANSWER_MODEL: z.string().min(1),
   OPENAI_EXTRACT_MODEL: z.string().min(1),
+  OPENAI_QUESTION_MODEL: z.string().min(1),
   GEMINI_API_KEY: z.string().min(1),
   GOOGLE_CLOUD_PROJECT: z.string().default(""),
   GOOGLE_CLOUD_LOCATION: z.string().default("global"),
@@ -30,6 +31,8 @@ const schema = z.object({
   CRON_SECRET: z.string().min(16),
   MAX_ENGINE_CALLS_PER_DAY: z.coerce.number().int().positive().default(600),
   ADMIN_EMAILS: z.string().default(""),
+  /** "off" skips the AI result cache; the eval suite sets it so every run calls the models. */
+  LLM_CACHE: z.enum(["on", "off"]).default("on"),
 });
 
 type Env = z.infer<typeof schema>;

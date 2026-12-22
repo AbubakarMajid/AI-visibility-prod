@@ -45,7 +45,10 @@ export function parseLocation(input: string | null | undefined): ParsedLocation 
   let region: string | null = null;
   let country: string | null = null;
 
-  if (parts.length >= 2) {
+  if (parts.length === 1) {
+    // "Pakistan" on its own: a whole country.
+    country = countries().get(normalizeName(city)) ?? null;
+  } else if (parts.length >= 2) {
     const last = parts[parts.length - 1];
     const up = last.toUpperCase();
     if (US_STATES.has(up) && parts.length === 2) {
@@ -69,4 +72,9 @@ export function hasPlace(b: { city: string | null | undefined }): boolean {
 /** Key for question_sets: same city typed slightly differently shares one set. */
 export function cityKey(loc: ParsedLocation): string {
   return [loc.city, loc.region ?? "", loc.country ?? ""].map(normalizeName).join("|");
+}
+
+/** True when the "city" is really a country name ("Pakistan"), so it shouldn't be sent as a city. */
+export function isCountryOnly(loc: { city: string; country?: string | null }): boolean {
+  return !!loc.country && countries().get(normalizeName(loc.city)) === loc.country;
 }

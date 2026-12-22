@@ -2,6 +2,7 @@ import "server-only";
 import * as cheerio from "cheerio";
 import { z } from "zod";
 import { structured } from "@/lib/llm";
+import { SOURCE_VERDICT_PROMPT } from "@/lib/prompts/sources";
 import { safeFetch } from "@/lib/safe-fetch";
 import { linksDomain, mentionsName } from "./match";
 import type { SourceKind } from "./rollup";
@@ -22,18 +23,6 @@ const PageVerdict = z.object({
   businesses_listed: z.number().int().min(0).max(500),
   how_to: z.string().nullable(),
 });
-
-const SYSTEM = `You classify a web page that an AI assistant cited when recommending businesses.
-page_type:
-- directory: a listing or review platform where businesses have profiles (Yelp, G2, Clutch, a local directory).
-- roundup: an editorial article or blog post that recommends or ranks several businesses ("best X in Y", "top 10 tools").
-- forum_thread: a discussion thread (Reddit, Quora, a forum) where people recommend businesses.
-- public_list: a public, editable list such as a GitHub "awesome" list or a community-maintained wiki list.
-- business_website: the website of one single business (its homepage, services or about page).
-- other: anything else (docs, help pages, news about one company, app store pages, hosting, institutions).
-businesses_listed: how many distinct businesses the page names or recommends.
-how_to: what the owner of the business named in the input should do to get onto THIS page, as one imperative sentence of at most 16 words (e.g. "Claim your free profile and add photos and hours.", "Email the editor to suggest your business for the next update.", "Reply with a helpful answer and say you're the owner.", "Open a pull request adding your one-line entry."). Never mention any other business by name. Null for business_website and other.
-Never invent facts about the page. Output JSON only.`;
 
 /** Turn a model verdict into a kind; a "list" must actually list more than one business. */
 function kindFrom(v: z.infer<typeof PageVerdict>, fallback: SourceKind): SourceKind {
@@ -87,9 +76,11 @@ export async function reviewSources(
         const v = await structured({
           schema: PageVerdict,
           name: "page_verdict",
-          system: SYSTEM,
+          system: SOURCE_VERDICT_PROMPT,
           input: `The owner of "${biz.name}" (a ${biz.category}${biz.city ? ` in ${biz.city}` : ", online"}) wants to be listed on this page.\nURL: ${r.top_url}\nTitle: ${r.title ?? ""}\n\nPage text (truncated):\n${text.slice(0, 5000)}`,
           timeoutMs: 20_000,
+          repeatable: true, // same page, same verdict
+          cacheDays: 14,
         });
         const editorialAsDirectory = r.kind === "blog" && v.page_type === "directory";
         r.kind = kindFrom(v, r.kind);

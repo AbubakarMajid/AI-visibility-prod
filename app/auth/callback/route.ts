@@ -17,6 +17,8 @@ export async function GET(req: NextRequest) {
   const next = safeNext(url.searchParams.get("next"));
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? url.origin;
 
+  // Google sends people back with ?error=… when they cancel or the provider fails.
+  if (url.searchParams.get("error")) return NextResponse.redirect(`${origin}/login?error=oauth&next=${encodeURIComponent(next)}`);
   if (!code) return NextResponse.redirect(`${origin}/login?error=missing_code`);
   const sb = await supabaseServer();
   const { data, error } = await sb.auth.exchangeCodeForSession(code);

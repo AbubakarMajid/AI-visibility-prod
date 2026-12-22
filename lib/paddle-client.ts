@@ -46,3 +46,11 @@ export async function openCheckout(opts: {
     },
   });
 }
+
+/** Update the card on a subscription in Paddle's overlay, staying on our page. */
+export async function openCardUpdate(transactionId: string, onEvent?: (e: PaddleEventData) => void) {
+  const paddle = await getPaddle();
+  if (!paddle) throw new Error("Paddle didn't load");
+  listener = onEvent ?? null;
+  paddle.Checkout.open({ transactionId, settings: { displayMode: "overlay", theme: "light" } });
+}

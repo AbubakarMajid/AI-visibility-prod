@@ -44,11 +44,11 @@ export async function sendScanAlert(scanId: string): Promise<"sent" | "skipped">
       : `${biz.name}: your weekly AI visibility check`;
 
   await new Resend(env("RESEND_API_KEY")).emails.send({
-    from: env("ALERTS_FROM_EMAIL"),
+    from: env("ALERTS_FROM_EMAIL").includes("<") ? env("ALERTS_FROM_EMAIL") : `Shortlisted <${env("ALERTS_FROM_EMAIL")}>`,
     to: profile.email,
     subject,
-    text: `${lines.join("\n")}\n\nSee what changed: ${url}\n\nEstimated from live AI answers. Change alerts in Billing.`,
-    html: `<div style="font-family:Arial,sans-serif;color:#0B0D12;font-size:15px;line-height:1.6">${lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("")}<p><a href="${url}" style="color:#3452FF">See what changed →</a></p><p style="color:#5C6370;font-size:13px">Estimated from live AI answers. Change alerts in Billing.</p></div>`,
+    text: `${lines.join("\n")}\n\nSee what changed: ${url}\n\nEstimated from live AI answers. Change alerts in your Profile.`,
+    html: `<div style="font-family:Arial,sans-serif;color:#0B0D12;font-size:15px;line-height:1.6">${lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("")}<p><a href="${url}" style="color:#3452FF">See what changed →</a></p><p style="color:#5C6370;font-size:13px">Estimated from live AI answers. Change alerts in your Profile.</p></div>`,
   });
   return "sent";
 }

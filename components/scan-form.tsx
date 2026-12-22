@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CATEGORIES, type Category } from "@/lib/pipeline/categories";
 import { ReadingSite } from "./reading-site";
+import { PlaceInput } from "@/components/place-input";
 
 type ErrorState = { code: string; message: string } | null;
 
@@ -44,9 +45,9 @@ export function ScanForm({ size = "lg", defaultCity = "" }: { size?: "lg" | "md"
   const field = `flex min-w-0 items-center gap-2.5 pl-[18px] ${lg ? "h-[60px] text-[18px]" : "h-12 text-[15px]"}`;
   const input = "w-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint";
   return (
-    <form onSubmit={submit} className="w-full">
+    <form onSubmit={submit} className="relative z-40 w-full">
       <div className="pill-form">
-        <label className={`${field} min-[701px]:flex-[3_1_0%]`}>
+        <label className={`${field} pr-3 min-[701px]:flex-[3.4_1_0%]`}>
           <GlobeIcon size={lg ? 22 : 18} />
           <span aria-hidden className="flex-none text-faint">https://</span>
           <span className="sr-only">Website URL</span>
@@ -63,8 +64,7 @@ export function ScanForm({ size = "lg", defaultCity = "" }: { size?: "lg" | "md"
         <span aria-hidden className="pill-sep h-8 w-px flex-none bg-line" />
         <label className={`${field} min-[701px]:flex-[2_1_0%]`}>
           <PinIcon size={lg ? 20 : 18} />
-          <span className="sr-only">City, Country</span>
-          <input className={input} placeholder="City (optional)" aria-label="City and country (optional)" title="City and country, e.g. Austin, TX. Leave blank for an online business." value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" />
+                    <PlaceInput className={input} placeholder="City, country" aria-label="City and country (optional)" title="City and country, e.g. Austin, Texas, United States. Leave blank for an online business." value={city} onChange={setCity} />
         </label>
         <button type="submit" disabled={busy} className={`pill-go ${lg ? "h-[60px] px-7 text-[18px]" : "h-12 px-5 text-[15px]"}`}>
           {busy ? (manual ? "Starting…" : "Reading your website…") : "Run my free check"}

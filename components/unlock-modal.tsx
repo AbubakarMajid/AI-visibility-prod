@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { openCheckout, type PriceKey } from "@/lib/paddle-client";
+import { ConfirmingPayment } from "./confirming-payment";
 import { SignInForm } from "./sign-in-form";
 
 type Props = {
@@ -34,6 +35,16 @@ function UnlockModal({ scanId, businessId, businessName, user, plan, onClose }: 
   const [phase, setPhase] = useState<"pay" | "confirming" | "failed">("pay");
   const [err, setErr] = useState<string | null>(null);
   const step = !user ? 1 : phase === "pay" ? 2 : 3;
+  // A showModal() dialog sits in the browser's top layer, above Paddle's overlay
+  // whatever its z-index. So we hide ours while Paddle's checkout is open.
+  const hiding = useRef(false);
+  const hide = () => {
+    hiding.current = true;
+    dialog.current?.close();
+  };
+  const reshow = () => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  };
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -47,6 +58,7 @@ function UnlockModal({ scanId, businessId, businessName, user, plan, onClose }: 
   async function pay() {
     if (!user) return;
     setErr(null);
+    hide();
     try {
       await openCheckout({
         price,
@@ -56,18 +68,28 @@ function UnlockModal({ scanId, businessId, businessName, user, plan, onClose }: 
         scanId,
         onEvent: (e) => {
           if (e.name === "checkout.completed") setPhase("confirming");
-          if (e.name === "checkout.payment.failed" || e.name === "checkout.error") setPhase("failed");
+          // Paddle shows its own card errors and lets you retry inside the checkout.
+          if (e.name === "checkout.error") setPhase("failed");
+          // Closed (paid or not): bring ours back, showing the right step.
+          if (e.name === "checkout.closed") reshow();
         },
       });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Checkout didn't open");
+      reshow();
     }
   }
 
   return (
     <dialog
       ref={dialog}
-      onClose={onClose}
+      onClose={() => {
+        if (hiding.current) {
+          hiding.current = false; // hidden for Paddle, not closed by the user
+          return;
+        }
+        onClose();
+      }}
       className="m-auto w-[min(440px,calc(100vw-32px))] rounded-[24px] border border-rule bg-white p-0 text-ink shadow-[0_30px_80px_rgba(11,13,18,.25)] backdrop:bg-[rgba(11,13,18,.45)]"
     >
       <div className="flex items-center justify-between border-b border-rule px-6 py-4">
@@ -125,40 +147,5 @@ function UnlockModal({ scanId, businessId, businessName, user, plan, onClose }: 
         <span className="text-right"><strong>{price === "pro_yearly" ? "$120" : "$12"}</strong> / {price === "pro_yearly" ? "year" : "month"}<span className="block text-muted">Checkout by Paddle</span></span>
       </div>
     </dialog>
-  );
-}
-
-/** Polls our server until the Paddle webhook has unlocked the plan. Never unlocks by itself. */
-export function ConfirmingPayment({ businessId }: { businessId?: string }) {
-  const target = businessId ? `/app/b/${businessId}` : "/app";
-  const router = useRouter();
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    let stop = false;
-    const t0 = Date.now();
-    (async () => {
-      while (!stop) {
-        const res = await fetch("/api/me/plan").catch(() => null);
-        const json = res?.ok ? await res.json() : null;
-        if (json && json.plan !== "free") {
-          router.push(target);
-          router.refresh();
-          return;
-        }
-        if (Date.now() - t0 > 30_000) setSlow(true);
-        await new Promise((r) => setTimeout(r, 2000));
-      }
-    })();
-    return () => {
-      stop = true;
-    };
-  }, [target, router]);
-  return (
-    <div>
-      <strong className="flex items-center gap-2"><span className="spin inline-block h-3.5 w-3.5 rounded-full border-2 border-ink border-t-transparent" /> Confirming your payment with Paddle…</strong>
-      <p className="mt-1 text-sm text-[#3A3F4B]">
-        This usually takes a few seconds. Your report will unlock on this page.{slow && " It's taking longer than usual. You can close this; the report unlocks in My businesses as soon as Paddle confirms."}
-      </p>
-    </div>
   );
 }

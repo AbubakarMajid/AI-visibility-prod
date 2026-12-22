@@ -88,3 +88,55 @@ export function buildTasks(opts: { sources: TaskSource[]; checks: SiteCheck[]; t
 
   return out.sort((a, b) => b.impact - a.impact).slice(0, 5);
 }
+
+/** The listing rows tasks need (structural copy of ListingRow, to keep this file import-free). */
+export type TaskListing = {
+  key: string;
+  group: "foundation" | "niche";
+  name: string;
+  domain: string;
+  url: string | null;
+  state: "listed" | "not_found" | "unknown";
+  action: "listed" | "covered" | "join";
+  why: string;
+  how: string;
+  signup: string | null;
+  weight: number;
+  isList?: boolean;
+};
+
+/** A "get onto this site" task for a listing we checked and didn't find them on. */
+export function listingTask(l: TaskListing, texts: Texts): Task | null {
+  if (l.state !== "not_found") return null;
+  const base = { key: `listing:${l.key}`, impact: (l.group === "foundation" ? 8.5 : 8) + l.weight * 0.4 };
+  const detail = `${l.why} ${l.how}`;
+  if (l.action === "covered") {
+    return { ...base, title: `Get into “${short(l.name)}”`, detail, action: "pitch", action_label: "Copy pitch email", copy: texts.pitch_email, href: l.url };
+  }
+  if (l.action === "join") {
+    return { ...base, title: `Join the ${l.domain.includes("reddit") ? "Reddit thread" : "discussion"} on ${l.domain}`, detail, action: "copy_open", action_label: "Copy reply & open ↗", copy: texts.community_reply ?? texts.listing_description, href: l.url };
+  }
+  if (l.isList) {
+    return { ...base, title: `Add yourself to “${short(l.name)}”`, detail, action: "copy_open", action_label: "Copy line & open ↗", copy: texts.list_entry ?? texts.listing_description, href: l.url };
+  }
+  return { ...base, title: `Get listed on ${l.group === "foundation" ? l.name : l.domain}`, detail, action: "copy_open", action_label: "Copy & open ↗", copy: texts.listing_description, href: l.signup ?? l.url };
+}
+
+/**
+ * Fold listing tasks into the report's top 5. A listing and a per-answer
+ * source task for the same site keep only the stronger one.
+ */
+export function mergeListingTasks(tasks: Task[], listings: TaskListing[], texts: Texts): Task[] {
+  const extra = listings.map((l) => listingTask(l, texts)).filter((t): t is Task => !!t);
+  const domainOf = (t: Task) => t.key.startsWith("source:") ? t.key.slice(7) : t.key.startsWith("listing:niche:") ? t.key.slice(14) : null;
+  const all = [...tasks.filter((t) => !t.key.startsWith("listing:")), ...extra].sort((a, b) => b.impact - a.impact);
+  const seen = new Set<string>();
+  const out: Task[] = [];
+  for (const t of all) {
+    const d = domainOf(t);
+    if (d && seen.has(d)) continue;
+    if (d) seen.add(d);
+    out.push(t);
+  }
+  return out.slice(0, 5);
+}

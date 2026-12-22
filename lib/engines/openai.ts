@@ -1,29 +1,32 @@
 import "server-only";
 import { env } from "@/lib/env";
-import { openai } from "@/lib/llm";
+import { openai, withRetry } from "@/lib/llm";
 import { normalizeDomain, type Citation } from "@/lib/pipeline/match";
-import { answerInstructions } from "./prompt";
+import { isCountryOnly } from "@/lib/pipeline/location";
+import { answerInstructions } from "@/lib/prompts/answer";
 import type { Location, RawAnswer } from "./types";
 
 /** ChatGPT through the Responses API with live web search. */
 export async function ask(question: string, loc: Location, signal?: AbortSignal): Promise<RawAnswer> {
   const t0 = Date.now();
   const country = loc.country && /^[A-Z]{2}$/i.test(loc.country) ? loc.country.toUpperCase() : undefined;
-  const res = await openai().responses.create(
+  const res = await withRetry("answer_chatgpt", () => openai().responses.create(
     {
       model: env("OPENAI_ANSWER_MODEL"),
+      reasoning: { effort: "none" },
       instructions: answerInstructions({ place: [loc.city, loc.region].filter(Boolean).join(", ") || null }),
       input: question,
       tools: [
         loc.city
-          ? { type: "web_search", search_context_size: "low", user_location: { type: "approximate", city: loc.city, region: loc.region ?? undefined, country } }
+          ? { type: "web_search", search_context_size: "low", user_location: { type: "approximate", city: isCountryOnly(loc) ? undefined : loc.city, region: loc.region ?? undefined, country } }
           : { type: "web_search", search_context_size: "low" }, // no location: answer like a user anywhere
       ],
       tool_choice: "required", // the app searches for "which/best" questions; without this the API often answers from memory
       max_tool_calls: 2,
+      prompt_cache_key: "shortlisted:answer",
     },
     { signal },
-  );
+  ), { attempts: 2, signal });
 
   const citations: Citation[] = [];
   for (const item of res.output) {
