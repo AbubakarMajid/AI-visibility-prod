@@ -2,6 +2,7 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   protobufjs: false
+  esbuild: false
 
 # Security fixes for cheerio's dependencies (cheerio 1.2.0 still pins the old
 # majors). parse5 <8.1.1: DoS on crafted HTML (GHSA, high); we parse HTML from
